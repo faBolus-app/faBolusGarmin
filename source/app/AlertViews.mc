@@ -81,7 +81,8 @@ class AlertsListDelegate extends FaDelegate {
 
 // An alert's card: what it is, in its severity's colour, and what it says. One the pump lets a remote clear
 // has a "Clear on pump" button, the one dismiss path; any other press closes the card. The alert stays
-// listed until the pump confirms it cleared.
+// listed until the pump confirms it cleared. Once the phone's status no longer lists it (cleared on the pump
+// or the phone), the card says "Cleared" and closes itself (`Nav.closeClearedAlert`).
 class AlertNoticeView extends FaView {
     private var _alert as Lang.Dictionary;
     // Opened from the Alerts screen, which it closes back to, rather than come up over another screen.
@@ -107,6 +108,24 @@ class AlertNoticeView extends FaView {
         return at != null && nowMs - at >= SETTLE_MS;
     }
 
+    // The latest press or key on the card. A card closing itself under a press would hand the press to the
+    // screen beneath (START cancels a bolus there), so it waits until nobody has pressed it for SETTLE_MS.
+    private var _pressedAtMs as Lang.Number? = null;
+
+    function pressedAt(nowMs as Lang.Number) as Void { _pressedAtMs = nowMs; }
+
+    // The phone's latest status no longer lists the alert (or the pump confirmed this watch's clear). Before
+    // any status there is nothing to judge by.
+    function cleared() as Lang.Boolean {
+        return Status.present() && Alerts.current(Alerts.idOf(_alert)) == null;
+    }
+
+    // Cleared, and left alone long enough to close without taking a press meant for it.
+    function closesAt(nowMs as Lang.Number) as Lang.Boolean {
+        var at = _pressedAtMs;
+        return cleared() && (at == null || nowMs - at >= SETTLE_MS);
+    }
+
     // What the latest status says, not the card's copy: an alert that went, or that a remote may no longer
     // clear, offers no Clear.
     function clearable() as Lang.Boolean {
@@ -127,8 +146,10 @@ class AlertNoticeView extends FaView {
         var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
         var touch = Nav.isTouch();
         var clear = clearable();
+        var gone = cleared();
         var critical = Wire.text(_alert, "severity", "").equals("critical");
-        dc.setColor(critical ? Gfx.COLOR_RED : Gfx.COLOR_YELLOW, Gfx.COLOR_TRANSPARENT);
+        // A cleared card keeps its title, greyed, so the user sees which alert went.
+        dc.setColor(gone ? Gfx.COLOR_LT_GRAY : critical ? Gfx.COLOR_RED : Gfx.COLOR_YELLOW, Gfx.COLOR_TRANSPARENT);
         // Up to two lines, inside the round screen's width near the top; the explanation starts below them.
         var lineH = dc.getFontHeight(Gfx.FONT_SMALL);
         // The fit needs a little headroom over two lines' height to wrap rather than truncate.
@@ -138,9 +159,9 @@ class AlertNoticeView extends FaView {
         var titleH = (title.find("\n") != null) ? lineH * 2 : lineH;
         var titleTop = h * 0.16;
         dc.drawText(cx, titleTop + titleH / 2, Gfx.FONT_SMALL, title, vc);
-        var body = Wire.text(_alert, "body", "");
+        var body = gone ? "Cleared" : Wire.text(_alert, "body", "");
         if (body.length() > 0) {
-            dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+            dc.setColor(gone ? Gfx.COLOR_GREEN : Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
             var bodyTop = titleTop + titleH + h * 0.02;
             var bodyH = (clear ? h * 0.66 : h * 0.80) - bodyTop;
             dc.drawText(cx, bodyTop + bodyH / 2, Gfx.FONT_XTINY,
@@ -168,6 +189,7 @@ class AlertCardDelegate extends FaDelegate {
     }
 
     function tap(evt as Ui.ClickEvent) as Lang.Boolean {
+        _view.pressedAt(System.getTimer());
         if (!_view.takesPressAt(System.getTimer())) { return true; }
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
@@ -179,6 +201,17 @@ class AlertCardDelegate extends FaDelegate {
         if (Nav.isTouch()) { return false; }
         if (!_view.takesPressAt(System.getTimer())) { return true; }
         return _view.clearable() ? clear() : close();
+    }
+
+    // A key going down, or a finger, before the press it makes: the card doesn't close itself under it.
+    function onKeyPressed(evt as Ui.KeyEvent) as Lang.Boolean {
+        _view.pressedAt(System.getTimer());
+        return false;
+    }
+
+    function onDrag(evt as Ui.DragEvent) as Lang.Boolean {
+        _view.pressedAt(System.getTimer());
+        return false;
     }
 
     // Asks the phone to clear it on the pump; what happened shows on the Alerts screen. A card that came up
