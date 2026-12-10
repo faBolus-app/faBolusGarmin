@@ -271,7 +271,7 @@ module DisplayTest {
     (:test)
     function anAlertCardTakesNoPressAtFirst(logger as Test.Logger) as Lang.Boolean {
         Support.connected();
-        var card = new AlertNoticeView(Alerts.current("pump.alert.2") as Lang.Dictionary);
+        var card = new AlertNoticeView(Alerts.current("pump.alert.2") as Lang.Dictionary, true);
         Test.assert(!card.takesPressAt(0));
         card.onShow();
         var shown = System.getTimer();
@@ -285,9 +285,9 @@ module DisplayTest {
     function anAlertCardClearsOnlyWhatTheStatusStillOffers(logger as Test.Logger) as Lang.Boolean {
         Support.connected();
         var low = Alerts.current("pump.alert.2") as Lang.Dictionary;
-        var card = new AlertNoticeView(low);
+        var card = new AlertNoticeView(low, true);
         Test.assert(card.clearable());
-        Test.assert(!(new AlertNoticeView(Alerts.current("app.pumpDisconnected") as Lang.Dictionary)).clearable());
+        Test.assert(!(new AlertNoticeView(Alerts.current("app.pumpDisconnected") as Lang.Dictionary, true)).clearable());
         // The next status no longer lets a remote clear it.
         var p = Support.payloadOf(Rez.JsonData.fixture_status);
         var first = (p["alerts"] as Lang.Array)[0] as Lang.Dictionary;

@@ -32,7 +32,7 @@ preview, tested against the same calculator rows as the phone's.
 
 - `source/app/` holds the app: one module per concern, each the only writer of its stored keys (`Link`,
   `Wire`, `Inbound`, `Status`, `Prefs`, `History`, `Alerts`, `BolusFlow`, `Calculator`, `Display`), the
-  views and delegates, the background service and complication (`BgService`, `BgComplication`) and the
+  views and delegates (with `Banner`, the notes and warnings drawn over them), the background service and complication (`BgService`, `BgComplication`) and the
   glance (`FaBolusGlanceView`). Entry: `FaBolusApp`.
 - The screens, ordered from the phone: glance (glucose and bolus), glucose only, clock and glucose,
   bolus button only, alerts, history and details, plus the bolus and confirm flow.

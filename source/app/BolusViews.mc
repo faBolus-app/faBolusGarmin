@@ -6,10 +6,10 @@ using Toybox.Timer;
 using Toybox.WatchUi as Ui;
 
 // Shown the first time the bolus is opened: where bolusing from the watch is turned on.
-class BolusIntroView extends Ui.View {
-    function initialize() { View.initialize(); }
+class BolusIntroView extends FaView {
+    function initialize() { FaView.initialize(); }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
         var h = dc.getHeight();
@@ -28,10 +28,10 @@ class BolusIntroView extends Ui.View {
     }
 }
 
-class BolusIntroDelegate extends Ui.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean { return go(); }
-    function onSelect() as Lang.Boolean { return Nav.isTouch() ? false : go(); }
+class BolusIntroDelegate extends FaDelegate {
+    function initialize() { FaDelegate.initialize(); }
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean { return go(); }
+    function select() as Lang.Boolean { return Nav.isTouch() ? false : go(); }
     private function go() as Lang.Boolean {
         Nav.continueToEntry();
         return true;
@@ -39,8 +39,8 @@ class BolusIntroDelegate extends Ui.BehaviorDelegate {
 }
 
 // Dialing the bolus: carbs through the calculator, or units.
-class BolusEntryView extends Ui.View {
-    function initialize() { View.initialize(); }
+class BolusEntryView extends FaView {
+    function initialize() { FaView.initialize(); }
 
     static function chipRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         return [w / 2 - w * 0.24, h * 0.09, w * 0.48, h * 0.14];
@@ -79,7 +79,7 @@ class BolusEntryView extends Ui.View {
         return mu > BolusFlow.dialMax() ? "over limit" : Display.units(mu) + " U";
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
@@ -140,11 +140,11 @@ class BolusEntryView extends Ui.View {
     }
 }
 
-class BolusEntryDelegate extends Ui.BehaviorDelegate {
+class BolusEntryDelegate extends FaDelegate {
     private var _view as BolusEntryView;
 
     function initialize(view as BolusEntryView) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _view = view;
     }
 
@@ -166,7 +166,7 @@ class BolusEntryDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
         var w = size[0];
@@ -178,10 +178,10 @@ class BolusEntryDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
-    function onPreviousPage() as Lang.Boolean { return Nav.isTouch() ? false : step(1); }
-    function onNextPage() as Lang.Boolean { return Nav.isTouch() ? false : step(-1); }
-    function onMenu() as Lang.Boolean { return Nav.isTouch() ? false : toggle(); }
-    function onSelect() as Lang.Boolean { return Nav.isTouch() ? false : deliver(); }
+    function previousPage() as Lang.Boolean { return Nav.isTouch() ? false : step(1); }
+    function nextPage() as Lang.Boolean { return Nav.isTouch() ? false : step(-1); }
+    function menu() as Lang.Boolean { return Nav.isTouch() ? false : toggle(); }
+    function select() as Lang.Boolean { return Nav.isTouch() ? false : deliver(); }
 
     private function deliver() as Lang.Boolean {
         var now = Status.now();
@@ -213,7 +213,7 @@ class BolusEntryDelegate extends Ui.BehaviorDelegate {
 // there only brings back the question with the new doses, so a press aimed at the old ones never picks one.
 // If the question no longer applies (under 70, stale, or correcting no longer changes the dose), a full
 // screen says that too, and any press goes back to the dose screen.
-class CorrectionView extends Ui.View {
+class CorrectionView extends FaView {
     // On a button watch, the half START picks: 0 left, 1 right. It starts on the right, carbs only.
     public var cursor as Lang.Number = 1;
     // What the screen shows: the doses and which question. A change is noticed against it.
@@ -225,7 +225,7 @@ class CorrectionView extends Ui.View {
     public var changed as Lang.Boolean = false;
 
     function initialize(now as Lang.Number) {
-        View.initialize();
+        FaView.initialize();
         _shown = shownKey(BolusFlow.correctionDoses(now));
         _shownGlucose = Status.glucose();
     }
@@ -359,7 +359,7 @@ class CorrectionView extends Ui.View {
         return g < Calculator.LOW_GLUCOSE ? "Dose reduced" : "No correction needed";
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
         var w = dc.getWidth();
@@ -455,15 +455,15 @@ class CorrectionView extends Ui.View {
     }
 }
 
-class CorrectionDelegate extends Ui.BehaviorDelegate {
+class CorrectionDelegate extends FaDelegate {
     private var _view as CorrectionView;
 
     function initialize(view as CorrectionView) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _view = view;
     }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         // No question any more: any tap goes back to the dose screen. The change screen: any tap shows the
         // question again, with the new doses.
         if (!BolusFlow.correctionApplies(Status.now())) { return choose("cancel"); }
@@ -475,9 +475,9 @@ class CorrectionDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
-    function onPreviousPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
-    function onNextPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
-    function onSelect() as Lang.Boolean {
+    function previousPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
+    function nextPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
+    function select() as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
         if (!BolusFlow.correctionApplies(Status.now())) { return choose("cancel"); }
         if (_view.noticeChange(Status.now()) || _view.changed) { return acknowledge(); }
@@ -489,7 +489,7 @@ class CorrectionDelegate extends Ui.BehaviorDelegate {
         Ui.requestUpdate();
         return true;
     }
-    function onBack() as Lang.Boolean { return choose("cancel"); }
+    function back() as Lang.Boolean { return choose("cancel"); }
 
     private function move() as Lang.Boolean {
         _view.cursor = 1 - _view.cursor;
@@ -515,11 +515,8 @@ class CorrectionDelegate extends Ui.BehaviorDelegate {
             Ui.requestUpdate();
             return true;
         }
-        // The half over the limit can't be sent; the question stays for the other.
-        if (doses[choice.equals("apply") ? 0 : 1] > BolusFlow.dialMax()) {
-            Toast.show("Over the " + Display.units(BolusFlow.dialMax()) + " U limit");
-            return true;
-        }
+        // The half over the limit can't be sent (it says "Over limit"); the question stays for the other.
+        if (doses[choice.equals("apply") ? 0 : 1] > BolusFlow.dialMax()) { return true; }
         BolusFlow.declineCorrection = choice.equals("carbsOnly");
         if (BolusFlow.calculatorBlock(now) != null || !BolusFlow.arm(now)) {
             BolusFlow.declineCorrection = false;
@@ -538,14 +535,14 @@ class CorrectionDelegate extends Ui.BehaviorDelegate {
 // it, or a fresh one arrives), a full screen says so, as the correction question's does, and any press goes
 // back to the dose screen. Doses that change while it shows are drawn again, and a press aimed at the old
 // ones picks nothing.
-class StaleBolusView extends Ui.View {
+class StaleBolusView extends FaView {
     // On a button watch, the choice START picks. It starts on carbs only.
     public var cursor as Lang.Number = 0;
     // The doses the screen showed, so a press is only taken for doses the user saw.
     public var shown as Lang.String = "";
 
     function initialize(now as Lang.Number) {
-        View.initialize();
+        FaView.initialize();
         shown = shownKey(now);
     }
 
@@ -575,7 +572,7 @@ class StaleBolusView extends Ui.View {
         cursor = 1;
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
@@ -639,15 +636,15 @@ class StaleBolusView extends Ui.View {
     }
 }
 
-class StaleBolusDelegate extends Ui.BehaviorDelegate {
+class StaleBolusDelegate extends FaDelegate {
     private var _view as StaleBolusView;
 
     function initialize(view as StaleBolusView) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _view = view;
     }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
         // No question any more: any tap goes back to the dose screen.
@@ -659,13 +656,13 @@ class StaleBolusDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
-    function onPreviousPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
-    function onNextPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
-    function onSelect() as Lang.Boolean {
+    function previousPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
+    function nextPage() as Lang.Boolean { return Nav.isTouch() ? false : move(); }
+    function select() as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
         return choose(StaleBolusView.choices()[_view.cursor % 2]);
     }
-    function onBack() as Lang.Boolean { return choose("cancel"); }
+    function back() as Lang.Boolean { return choose("cancel"); }
 
     private function move() as Lang.Boolean {
         _view.cursor = 1 - _view.cursor;
@@ -702,7 +699,7 @@ class StaleBolusDelegate extends Ui.BehaviorDelegate {
 
 // The deliberate confirm: tap 1 → 2 → 3 in order on a touch watch (a wrong tap starts over), or hold UP
 // then hold START on a button watch. Then the request's progress, from the phone.
-class HoldView extends Ui.View {
+class HoldView extends FaView {
     private var _taps as Lang.Number = 0;
     public var armed as Lang.Boolean = false;
     public var holdProgress as Lang.Float = 0.0;
@@ -711,8 +708,11 @@ class HoldView extends Ui.View {
     public var sent as Lang.Boolean = false;
     // Another view is over this one. A press or hold that view took isn't this confirm's.
     public var covered as Lang.Boolean = false;
+    // What the phone asked can't be confirmed from here (the dose it rests on moved): the screen says to start
+    // over where Go on was, and Go on is gone.
+    public var cantConfirm as Lang.Boolean = false;
 
-    function initialize() { View.initialize(); }
+    function initialize() { FaView.initialize(); }
 
     function onShow() as Void { covered = false; }
 
@@ -771,6 +771,7 @@ class HoldView extends Ui.View {
         dc.drawText(x + w0, y, font, parts[1], lv);
     }
     static function radius(w as Lang.Number) as Lang.Number { return (w * 0.11).toNumber(); }
+    static const CANT_CONFIRM = "Can't confirm — start over";
     // As wide as the main screen's bolus button, so "Cancelling" has room.
     static function cancelRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         return [w / 2 - w * 0.29, h * 0.66, w * 0.58, h * 0.15];
@@ -807,18 +808,24 @@ class HoldView extends Ui.View {
 
     // The phone asked for a confirmation before the dose goes: the same dose is armed again, with what it
     // asked confirmed, and the user confirms it with 1 → 2 → 3 (or the holds) as before. Never sent here.
-    function reconfirm() as Void {
-        if (!sent) { return; }
-        if (BolusFlow.armConfirmed(Status.now())) {
+    function reconfirm() as Void { reconfirmAt(Status.now()); }
+
+    // Separate from reconfirm so tests can drive the clock.
+    function reconfirmAt(now as Lang.Number) as Void {
+        if (!sent || cantConfirm) { return; }
+        if (BolusFlow.armConfirmed(now)) {
             sent = false;
             _taps = 0;
             armed = false;
             holdProgress = 0.0;
         } else {
-            Toast.show("Can't confirm — start over");
+            cantConfirm = true;
         }
         Ui.requestUpdate();
     }
+
+    // Go on is offered: the phone asks, and the watch can still answer.
+    function offersGoOn(now as Lang.Number) as Lang.Boolean { return !cantConfirm && BolusFlow.confirmable(now); }
 
     // Back to the first screen a moment after a delivered bolus.
     function goHome() as Void {
@@ -828,7 +835,7 @@ class HoldView extends Ui.View {
         Ui.switchToView(vd[0], vd[1], Ui.SLIDE_RIGHT);
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
@@ -912,7 +919,7 @@ class HoldView extends Ui.View {
             }
         } else if (state.equals("stopped")) {
             color = Gfx.COLOR_ORANGE;
-        } else if (asking) {
+        } else if (asking && !cantConfirm) {
             // A question, not a failure.
             color = Gfx.COLOR_YELLOW;
         } else if (state.equals("refused") || state.equals("failed") || state.equals("notSent")) {
@@ -922,10 +929,15 @@ class HoldView extends Ui.View {
         }
         // What the phone asks to confirm needs more room than a reason: the headline moves up for it.
         dc.setColor(color, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, asking ? h * 0.20 : h * 0.30, Gfx.FONT_MEDIUM, BolusFlow.headline(now), vc);
+        // A question the watch can't answer is no question: the request stands as the phone left it, not
+        // delivered.
+        var headline = BolusFlow.headline(now);
+        if (asking && cantConfirm && !state.equals("refused")) { headline = "Not delivered"; }
+        dc.drawText(cx, asking ? h * 0.20 : h * 0.30, Gfx.FONT_MEDIUM, headline, vc);
         var delivered = BolusFlow.deliveredMU();
         var line = BolusFlow.text();
         if (delivered != null) { line = Display.units(delivered) + " U delivered"; }
+        if (asking && cantConfirm) { line = CANT_CONFIRM; }
         var oneWay = BolusFlow.oneWayHint(now);
         if (oneWay != null) { line = oneWay; }
         if (BolusFlow.cancelSlow(now)) { line = BolusFlow.CANCEL_HINT; }
@@ -935,7 +947,7 @@ class HoldView extends Ui.View {
             var area = asking ? h * 0.36 : h * 0.20;
             dc.drawText(cx, y, Gfx.FONT_XTINY, Gfx.fitTextToArea(line, Gfx.FONT_XTINY, w * 0.80, area, true), vc);
         }
-        if (asking) {
+        if (asking && !cantConfirm) {
             var r = goOnRect(w, h);
             dc.setColor(Gfx.COLOR_GREEN, Gfx.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
@@ -959,7 +971,7 @@ class HoldView extends Ui.View {
     }
 }
 
-class HoldDelegate extends Ui.BehaviorDelegate {
+class HoldDelegate extends FaDelegate {
     private const HOLD_MS = 1500;
     private var _view as HoldView;
     private var _timer as Timer.Timer?;
@@ -967,17 +979,17 @@ class HoldDelegate extends Ui.BehaviorDelegate {
     private var _holdStart as Lang.Number = 0;
 
     function initialize(view as HoldView) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _view = view;
     }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
         var w = size[0];
         var h = size[1];
         if (_view.sent) {
-            if (BolusFlow.confirmable(Status.now())) {
+            if (_view.offersGoOn(Status.now())) {
                 if (Nav.inRect(c[0], c[1], HoldView.goOnRect(w, h))) { _view.reconfirm(); }
             } else if (BolusFlow.canCancel() && Nav.inRect(c[0], c[1], HoldView.cancelRect(w, h))) {
                 cancel();
@@ -997,12 +1009,14 @@ class HoldDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
+    // Under a warning a key starts nothing: its select or back behaviour, which follows, closes the warning.
     function onKeyPressed(evt as Ui.KeyEvent) as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
+        if (Banner.warningShown()) { return false; }
         var k = evt.getKey();
         if (_view.sent) {
             if (k == Ui.KEY_ENTER || k == Ui.KEY_START) {
-                if (BolusFlow.confirmable(Status.now())) { _view.reconfirm(); }
+                if (_view.offersGoOn(Status.now())) { _view.reconfirm(); }
                 else if (BolusFlow.canCancel()) { cancel(); }
             }
             return true;
@@ -1020,7 +1034,7 @@ class HoldDelegate extends Ui.BehaviorDelegate {
 
     // Leaving: a settled request is forgotten; an open one is kept and still asked about. Before sending, a
     // dose that came from the correction question goes back to it, to change the answer.
-    function onBack() as Lang.Boolean {
+    function back() as Lang.Boolean {
         stop();
         // Leaving the confirm: a yes to a stale reading was for this confirm only.
         BolusFlow.includeStale = false;
@@ -1054,10 +1068,11 @@ class HoldDelegate extends Ui.BehaviorDelegate {
     function onTick() as Void { tickAt(System.getTimer()); }
 
     // A hold ends when its key is released, or, finished, arms (UP) or sends (START). One whose screen was
-    // covered meanwhile just ends: its release went elsewhere.
+    // covered meanwhile just ends: its release went elsewhere. So does one a warning covers: the user can't
+    // see the hold's progress under it.
     function tickAt(nowMs as Lang.Number) as Void {
         var k = _holding;
-        if (k == null || _view.covered) {
+        if (k == null || _view.covered || Banner.warningShown()) {
             _holding = null;
             _view.holdProgress = 0.0;
             stop();

@@ -1,4 +1,5 @@
 using Toybox.Lang;
+using Toybox.System;
 using Toybox.Test;
 
 // The dose the confirm screen shows is the dose requested, whatever moved while the user was at it; one
@@ -125,15 +126,19 @@ module BolusEdgeTest {
         Test.assert(Status.accept(Support.payloadOf(Rez.JsonData.fixture_status_delivering), NOW));
         Test.assert(BolusFlow.canCancel());
         Test.assert(!BolusFlow.activeBolusOld(NOW));
-        Support.eq(BolusFlow.cancelToast(true, NOW), "Cancel sent");
+        // A cancel that went to a phone that's answering gets no warning: the button says "Cancelling".
+        Test.assert(BolusFlow.cancelWarning(true, NOW) == null);
         var later = NOW + 3600;
         Support.phoneGone();
         Test.assert(BolusFlow.canCancel());
         Test.assert(BolusFlow.activeBolusOld(later));
         Nav.pressBolusAt(later);
         Support.eq(Support.sentKinds(), ["cancel", "poll"]);
-        Test.assert(BolusFlow.cancelToast(true, later).find("pump") != null);
-        Test.assert(BolusFlow.cancelToast(false, NOW).find("pump") != null);
+        // Both point to the pump, in a warning that stays until closed.
+        var unsure = BolusFlow.cancelWarning(true, later) as Lang.String;
+        Test.assert(unsure.find("pump") != null);
+        Test.assert((BolusFlow.cancelWarning(false, NOW) as Lang.String).find("pump") != null);
+        Support.eq(Banner.showing(System.getTimer()), [unsure, true]);
         // This watch's own request in hand: Cancel stays, and pressing it also asks the phone.
         Support.connected();
         BolusFlow.mode = "units";

@@ -67,6 +67,8 @@ module Support {
         Alerts.reset();
         Link.reset();
         Controller.reset();
+        Banner.reset();
+        Nav.reset();
         Link.testReachable = true;
         Link.testSuppressTransmit = true;
     }

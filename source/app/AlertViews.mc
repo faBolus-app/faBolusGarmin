@@ -5,16 +5,16 @@ using Toybox.WatchUi as Ui;
 
 // The phone's active alerts. Tapping one asks to clear it on the pump when it can be cleared, and shows
 // it otherwise.
-class AlertsListView extends Ui.View {
+class AlertsListView extends FaView {
     static const MAX_ROWS = 4;
 
-    function initialize() { View.initialize(); }
+    function initialize() { FaView.initialize(); }
 
     static function rowRect(i as Lang.Number, w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         return [w * 0.12, h * (0.20 + 0.16 * i), w * 0.76, h * 0.15];
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
         var w = dc.getWidth();
@@ -51,43 +51,46 @@ class AlertsListView extends Ui.View {
     }
 }
 
-class AlertsListDelegate extends Ui.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
+class AlertsListDelegate extends FaDelegate {
+    function initialize() { FaDelegate.initialize(); }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
         var list = Alerts.shown();
         var n = (list.size() < AlertsListView.MAX_ROWS) ? list.size() : AlertsListView.MAX_ROWS;
         for (var i = 0; i < n; i += 1) {
             if (Nav.inRect(c[0], c[1], AlertsListView.rowRect(i, size[0], size[1]))) {
-                Nav.pushAlert(list[i] as Lang.Dictionary);
+                Nav.pushAlert(list[i] as Lang.Dictionary, true);
                 return true;
             }
         }
         return true;
     }
 
-    function onSelect() as Lang.Boolean {
+    function select() as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
         var list = Alerts.shown();
-        if (list.size() > 0) { Nav.pushAlert(list[0] as Lang.Dictionary); }
+        if (list.size() > 0) { Nav.pushAlert(list[0] as Lang.Dictionary, true); }
         return true;
     }
 
-    function onNextPage() as Lang.Boolean { return Nav.goNext("alerts"); }
-    function onPreviousPage() as Lang.Boolean { return Nav.goPrev("alerts"); }
+    function nextPage() as Lang.Boolean { return Nav.goNext("alerts"); }
+    function previousPage() as Lang.Boolean { return Nav.goPrev("alerts"); }
 }
 
 // An alert's card: what it is, in its severity's colour, and what it says. One the pump lets a remote clear
 // has a "Clear on pump" button, the one dismiss path; any other press closes the card. The alert stays
 // listed until the pump confirms it cleared.
-class AlertNoticeView extends Ui.View {
+class AlertNoticeView extends FaView {
     private var _alert as Lang.Dictionary;
+    // Opened from the Alerts screen, which it closes back to, rather than come up over another screen.
+    public var fromList as Lang.Boolean;
 
-    function initialize(alert as Lang.Dictionary) {
-        View.initialize();
+    function initialize(alert as Lang.Dictionary, fromList as Lang.Boolean) {
+        FaView.initialize();
         _alert = alert;
+        self.fromList = fromList;
     }
 
     function alert() as Lang.Dictionary { return _alert; }
@@ -115,7 +118,7 @@ class AlertNoticeView extends Ui.View {
         return [w * 0.20, h * 0.68, w * 0.60, h * 0.13];
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
         var w = dc.getWidth();
@@ -156,15 +159,15 @@ class AlertNoticeView extends Ui.View {
     }
 }
 
-class AlertCardDelegate extends Ui.BehaviorDelegate {
+class AlertCardDelegate extends FaDelegate {
     private var _view as AlertNoticeView;
 
     function initialize(view as AlertNoticeView) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _view = view;
     }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         if (!_view.takesPressAt(System.getTimer())) { return true; }
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
@@ -172,17 +175,24 @@ class AlertCardDelegate extends Ui.BehaviorDelegate {
         return close();
     }
 
-    function onSelect() as Lang.Boolean {
+    function select() as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
         if (!_view.takesPressAt(System.getTimer())) { return true; }
         return _view.clearable() ? clear() : close();
     }
 
-    // Asks the phone to clear it on the pump; what happened shows on the Alerts screen.
+    // Asks the phone to clear it on the pump; what happened shows on the Alerts screen. A card that came up
+    // over another screen closes back to that one, which doesn't show it, so it says it in a note there.
     private function clear() as Lang.Boolean {
         var sent = Alerts.dismiss(Alerts.idOf(_view.alert()), Status.now());
-        Toast.show(sent ? "Clearing on pump…" : "Phone not connected — not cleared");
+        var note = clearNote(sent, _view.fromList);
+        if (note != null) { Banner.note(note); }
         return close();
+    }
+
+    static function clearNote(sent as Lang.Boolean, fromList as Lang.Boolean) as Lang.String? {
+        if (fromList) { return null; }
+        return sent ? "Clearing on pump…" : "Phone not connected — not cleared";
     }
 
     private function close() as Lang.Boolean {

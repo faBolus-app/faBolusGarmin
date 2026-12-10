@@ -27,8 +27,9 @@ any other version is shown as "update", never read.
 - `source/app/` — one module per concern, each the only writer of its `Storage` keys (`Store.mc` names
   them): `Link` (the phone link: polling, backoff, transmit), `Wire` (messages), `Inbound` (dispatch),
   `Status`, `Prefs`, `History`, `Alerts`, `BolusFlow` (the bolus request and its outcome), `Calculator`,
-  `Display`; the views and delegates; `BgService`/`BgComplication` (background) and
-  `FaBolusGlanceView` (glance).
+  `Display`; the views and delegates, which extend `FaView`/`FaDelegate` so `Banner` (the app's own
+  notes and warnings, in place of the system toast) draws over every screen and takes a press first;
+  `BgService`/`BgComplication` (background) and `FaBolusGlanceView` (glance).
 - `contract/` — the vendored phone↔watch contract (see above).
 - Jungles: `monkey.jungle` + `manifest.xml` (the app, the one build), `test.jungle` +
   `manifest-test.xml` (the unit suite).
