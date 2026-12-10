@@ -7,10 +7,10 @@ using Toybox.System;
 using Toybox.WatchUi as Ui;
 
 // The digital clock with glucose under it.
-class ClockView extends Ui.View {
-    function initialize() { View.initialize(); }
+class ClockView extends FaView {
+    function initialize() { FaView.initialize(); }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
@@ -64,8 +64,8 @@ class ClockView extends Ui.View {
 }
 
 // The glucose chart over the chosen range, placed by each point's time.
-class CgmView extends Ui.View {
-    function initialize() { View.initialize(); }
+class CgmView extends FaView {
+    function initialize() { FaView.initialize(); }
 
     function onShow() as Void {
         if (History.stale(Status.now())) { Link.wantHistory(); }
@@ -122,7 +122,7 @@ class CgmView extends Ui.View {
         return out;
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         var floor = Prefs.plotFloor();
         var ceiling = Prefs.plotCeiling();
@@ -229,25 +229,25 @@ class CgmView extends Ui.View {
     static function nextRange() as Void { _hoursIndex += 1; }
 }
 
-class CgmDelegate extends Ui.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
+class CgmDelegate extends FaDelegate {
+    function initialize() { FaDelegate.initialize(); }
     private function cycle() as Lang.Boolean {
         CgmView.nextRange();
         Ui.requestUpdate();
         return true;
     }
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean { return cycle(); }
-    function onSelect() as Lang.Boolean { return cycle(); }
-    function onNextPage() as Lang.Boolean { return Nav.goNext("history"); }
-    function onPreviousPage() as Lang.Boolean { return Nav.goPrev("history"); }
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean { return cycle(); }
+    function select() as Lang.Boolean { return cycle(); }
+    function nextPage() as Lang.Boolean { return Nav.goNext("history"); }
+    function previousPage() as Lang.Boolean { return Nav.goPrev("history"); }
 }
 
 // The pump's values, as rows in the order the phone sets. Each value older than its window is marked.
-class DetailsView extends Ui.View {
+class DetailsView extends FaView {
 
     // Each visit starts on the first page.
     function initialize() {
-        View.initialize();
+        FaView.initialize();
         _page = 0;
     }
 
@@ -354,7 +354,7 @@ class DetailsView extends Ui.View {
         return (n < 1) ? 1 : n;
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
@@ -396,15 +396,15 @@ class DetailsView extends Ui.View {
     }
 }
 
-class DetailsDelegate extends Ui.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
+class DetailsDelegate extends FaDelegate {
+    function initialize() { FaDelegate.initialize(); }
     private function page() as Lang.Boolean {
         DetailsView.nextPage();
         Ui.requestUpdate();
         return true;
     }
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean { return page(); }
-    function onSelect() as Lang.Boolean { return Nav.isTouch() ? false : page(); }
-    function onNextPage() as Lang.Boolean { return Nav.goNext("details"); }
-    function onPreviousPage() as Lang.Boolean { return Nav.goPrev("details"); }
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean { return page(); }
+    function select() as Lang.Boolean { return Nav.isTouch() ? false : page(); }
+    function nextPage() as Lang.Boolean { return Nav.goNext("details"); }
+    function previousPage() as Lang.Boolean { return Nav.goPrev("details"); }
 }

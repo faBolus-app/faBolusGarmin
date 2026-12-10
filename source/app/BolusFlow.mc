@@ -708,12 +708,14 @@ module BolusFlow {
         return age != null && age <= Link.LIVE_SEC;
     }
 
-    // What a press of Cancel says. A cancel that may not reach the phone says so and points to the pump; it
-    // never looks done.
-    function cancelToast(sent as Lang.Boolean, now as Lang.Number) as Lang.String {
-        if (!sent) { return "Cancel not sent. Stop it on the pump"; }
-        return Link.phoneLive(now) ? "Cancel sent" : "May not reach phone. Stop it on the pump";
+    // The warning a press of Cancel gives, or null for one that went to a phone that's answering. A cancel
+    // that may not reach the phone says so and points to the pump; it never looks done.
+    function cancelWarning(sent as Lang.Boolean, now as Lang.Number) as Lang.String? {
+        if (!sent) { return CANCEL_NOT_SENT; }
+        return Link.phoneLive(now) ? null : "May not reach phone. Stop it on the pump";
     }
+
+    const CANCEL_NOT_SENT = "Cancel not sent. Stop it on the pump";
 
     function cancel(now as Lang.Number) as Lang.Boolean {
         // Never gated, not even on the Bluetooth flag: a cancel that can't go comes back as an error.
@@ -728,7 +730,7 @@ module BolusFlow {
     function cancelFailed(at as Lang.Number) as Void {
         if (_cancelAt == 0 || _cancelAt != at) { return; }
         _cancelAt = 0;
-        Toast.show("Cancel not sent. Stop it on the pump");
+        Banner.warn(CANCEL_NOT_SENT);
     }
 
     // Leaving the result screen forgets a settled request.

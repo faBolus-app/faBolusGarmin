@@ -45,13 +45,51 @@ module Nav {
         return true;
     }
 
-    // Cancel, from the main screen's button or the request screen's: sends the cancel and says what it may
-    // do. The phone hasn't answered lately: ask it now, so the button shows what it says.
+    // Cancel, from the main screen's button or the request screen's: sends the cancel, and warns when it may
+    // not stop the bolus. A cancel of this watch's own request turns the button to "Cancelling"; one of a
+    // bolus started elsewhere leaves it "Cancel", so a note says it went. The phone hasn't answered lately:
+    // ask it now, so the button shows what it says.
     function pressCancel(now as Lang.Number) as Void {
         var sent = BolusFlow.cancel(now);
-        Toast.show(BolusFlow.cancelToast(sent, now));
+        var warning = BolusFlow.cancelWarning(sent, now);
+        if (warning != null) {
+            Banner.warn(warning);
+        } else if (!BolusFlow.cancelling(now)) {
+            Banner.note("Cancel sent");
+        }
         if (!Link.phoneLive(now)) { Controller.askPhone(now); }
     }
+
+    // A press of a blocked bolus button that asked the phone. What came of it shows on the button itself,
+    // where the user is looking, for exactly as long as it lasts: "Checking phone…" until the phone answers
+    // or the ask runs out, and then whatever the button says; an ask that couldn't go, for a few seconds.
+    var _askedAt as Lang.Number = 0;
+    var _askWent as Lang.Boolean = false;
+    const NOT_SENT_SEC = 3;
+
+    function asked(went as Lang.Boolean, now as Lang.Number) as Void {
+        _askedAt = now;
+        _askWent = went;
+    }
+
+    // What the button says in place of its reason, or null.
+    function askText(now as Lang.Number) as Lang.String? {
+        if (_askedAt == 0 || now < _askedAt) { return null; }
+        if (_askWent) {
+            return (Link.outstanding() && now - _askedAt < Link.REPLY_SEC) ? "Checking phone…" : null;
+        }
+        return (now - _askedAt < NOT_SENT_SEC) ? "Not sent — try again" : null;
+    }
+
+    // From the app's tick: true once the button's word has run out, so the button is drawn again.
+    function askEnded(now as Lang.Number) as Lang.Boolean {
+        if (_askedAt == 0 || askText(now) != null) { return false; }
+        _askedAt = 0;
+        return true;
+    }
+
+    // For tests: as at launch.
+    function reset() as Void { _askedAt = 0; }
 
     // The bolus button. With a bolus to cancel it cancels; otherwise it opens entry when a bolus may start.
     function pressBolus() as Void { pressBolusAt(Status.now()); }
@@ -64,18 +102,12 @@ module Nav {
             return;
         }
         if (!BolusFlow.canStart(now)) {
-            // The phone can't hear the watch: say what fixed it, and ask again in case it's back (a chart
-            // ask still standing goes with the poll, and its answer clears the block).
-            if (Link.sayOneWay(now)) {
-                Controller.checkPhone(now);
-                Toast.show("Restart the watch");
-                Ui.requestUpdate();
-                return;
-            }
+            // The phone can't hear the watch: the button already says to restart the watch. Ask again in case
+            // it's back (a chart ask still standing goes with the poll, and its answer clears the block).
             // The phone hasn't answered lately: ask it now rather than at the next poll, which can be two
             // minutes off, so the button opens as soon as it answers.
-            if (!Link.phoneLive(now)) {
-                Toast.show(Controller.checkPhone(now) ? "Checking phone…" : "Not sent — try again");
+            if (Link.sayOneWay(now) || !Link.phoneLive(now)) {
+                asked(Controller.checkPhone(now), now);
                 Ui.requestUpdate();
             }
             return;
@@ -111,8 +143,8 @@ module Nav {
     }
 
     // An alert's card, new or tapped in the list.
-    function pushAlert(a as Lang.Dictionary) as Void {
-        var v = new AlertNoticeView(a);
+    function pushAlert(a as Lang.Dictionary, fromList as Lang.Boolean) as Void {
+        var v = new AlertNoticeView(a, fromList);
         Ui.pushView(v, new AlertCardDelegate(v), Ui.SLIDE_UP);
     }
 
@@ -131,19 +163,13 @@ module Nav {
     }
 }
 
-module Toast {
-    function show(text as Lang.String) as Void {
-        if (Ui has :showToast) { Ui.showToast(text, null); }
-    }
-}
-
 // Swipes between the screens, for a screen with nothing else to press.
-class ScreenDelegate extends Ui.BehaviorDelegate {
+class ScreenDelegate extends FaDelegate {
     private var _id as Lang.String;
     function initialize(id as Lang.String) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _id = id;
     }
-    function onNextPage() as Lang.Boolean { return Nav.goNext(_id); }
-    function onPreviousPage() as Lang.Boolean { return Nav.goPrev(_id); }
+    function nextPage() as Lang.Boolean { return Nav.goNext(_id); }
+    function previousPage() as Lang.Boolean { return Nav.goPrev(_id); }
 }

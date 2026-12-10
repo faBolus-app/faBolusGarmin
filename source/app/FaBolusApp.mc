@@ -151,7 +151,11 @@ module Controller {
             _lastPublishAt = now;
             BgComplication.publish(now);
         }
-        if (changed || now % 5 == 0) { Ui.requestUpdate(); }
+        // A note that ran out, or the bolus button's word on an ask, is drawn away now rather than at the next
+        // five-second redraw.
+        var ended = Banner.expired(System.getTimer());
+        if (Nav.askEnded(now)) { ended = true; }
+        if (changed || ended || now % 5 == 0) { Ui.requestUpdate(); }
     }
 
     // The user is about to bolus: ask the phone now, with a fresh CGM read, rather than at the next poll.
@@ -239,7 +243,7 @@ module Controller {
     // False when the card couldn't be shown, so the alert stays unseen and is shown next time.
     function pushAlert(a as Lang.Dictionary) as Lang.Boolean {
         try {
-            Nav.pushAlert(a);
+            Nav.pushAlert(a, false);
             return true;
         } catch (e) {
             return false;

@@ -5,11 +5,11 @@ using Toybox.System;
 using Toybox.WatchUi as Ui;
 
 // The glance screen (glucose and the bolus button) and the glucose-only screen.
-class MainView extends Ui.View {
+class MainView extends FaView {
     private var _showBolus as Lang.Boolean;
 
     function initialize(showBolus as Lang.Boolean) {
-        View.initialize();
+        FaView.initialize();
         _showBolus = showBolus;
     }
 
@@ -19,7 +19,7 @@ class MainView extends Ui.View {
         return [w / 2 - bw / 2, h * 0.705, bw, bh];
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
@@ -47,12 +47,12 @@ class MainView extends Ui.View {
     }
 }
 
-class MainDelegate extends Ui.BehaviorDelegate {
+class MainDelegate extends FaDelegate {
     private var _showBolus as Lang.Boolean;
     private var _id as Lang.String;
 
     function initialize(showBolus as Lang.Boolean, id as Lang.String) {
-        BehaviorDelegate.initialize();
+        FaDelegate.initialize();
         _showBolus = showBolus;
         _id = id;
     }
@@ -62,7 +62,7 @@ class MainDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
         if (Nav.inRect(c[0], c[1], MainView.buttonRect(size[0], size[1]))) { return press(); }
@@ -70,14 +70,14 @@ class MainDelegate extends Ui.BehaviorDelegate {
         return true;
     }
 
-    function onSelect() as Lang.Boolean { return Nav.isTouch() ? false : press(); }
-    function onNextPage() as Lang.Boolean { return Nav.goNext(_id); }
-    function onPreviousPage() as Lang.Boolean { return Nav.goPrev(_id); }
+    function select() as Lang.Boolean { return Nav.isTouch() ? false : press(); }
+    function nextPage() as Lang.Boolean { return Nav.goNext(_id); }
+    function previousPage() as Lang.Boolean { return Nav.goPrev(_id); }
 }
 
 // A screen that is only the bolus button.
-class BolusOnlyView extends Ui.View {
-    function initialize() { View.initialize(); }
+class BolusOnlyView extends FaView {
+    function initialize() { FaView.initialize(); }
 
     static function buttonRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         var bw = w * 0.60;
@@ -85,28 +85,28 @@ class BolusOnlyView extends Ui.View {
         return [w / 2 - bw / 2, h / 2 - bh / 2, bw, bh];
     }
 
-    function onUpdate(dc as Gfx.Dc) as Void {
+    function draw(dc as Gfx.Dc) as Void {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
         Screens.drawBolusButton(dc, buttonRect(dc.getWidth(), dc.getHeight()), Status.now(), Gfx.FONT_MEDIUM);
     }
 }
 
-class BolusOnlyDelegate extends Ui.BehaviorDelegate {
-    function initialize() { BehaviorDelegate.initialize(); }
-    function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+class BolusOnlyDelegate extends FaDelegate {
+    function initialize() { FaDelegate.initialize(); }
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
         if (Nav.inRect(c[0], c[1], BolusOnlyView.buttonRect(size[0], size[1]))) { Nav.pressBolus(); }
         return true;
     }
-    function onSelect() as Lang.Boolean {
+    function select() as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
         Nav.pressBolus();
         return true;
     }
-    function onNextPage() as Lang.Boolean { return Nav.goNext("bolusonly"); }
-    function onPreviousPage() as Lang.Boolean { return Nav.goPrev("bolusonly"); }
+    function nextPage() as Lang.Boolean { return Nav.goNext("bolusonly"); }
+    function previousPage() as Lang.Boolean { return Nav.goPrev("bolusonly"); }
 }
 
 // What more than one screen draws.
@@ -168,6 +168,14 @@ module Screens {
             if (why == null) {
                 fill = 0x5C6BE6;
                 labelColor = Gfx.COLOR_WHITE;
+            } else {
+                // A press asked the phone: what came of it, until the phone answers, in a dim Bolus blue.
+                var asked = Nav.askText(now);
+                if (asked != null) {
+                    why = asked;
+                    fill = 0x2A3070;
+                    labelColor = Gfx.COLOR_WHITE;
+                }
             }
         }
         // A reason takes two lines of the smallest font, so a blocked button grows to hold them.
