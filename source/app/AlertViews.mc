@@ -82,7 +82,9 @@ class AlertsListDelegate extends FaDelegate {
 // An alert's card: what it is, in its severity's colour, and what it says. One the pump lets a remote clear
 // has a "Clear on pump" button, the one dismiss path; any other press closes the card. The alert stays
 // listed until the pump confirms it cleared. Once the phone's status no longer lists it (cleared on the pump
-// or the phone), the card says "Cleared" and closes itself (`Nav.closeClearedAlert`).
+// or the phone), the card says "Cleared" and closes itself (`Nav.closeClearedAlert`). The missed-meal alert
+// offers Bolus and Dismiss instead of Clear: a Bolus button, and a swipe or BACK dismisses it. A tap beside the
+// button does nothing there, so the one tap that acts is the button's.
 class AlertNoticeView extends FaView {
     private var _alert as Lang.Dictionary;
     // Opened from the Alerts screen, which it closes back to, rather than come up over another screen.
@@ -94,6 +96,19 @@ class AlertNoticeView extends FaView {
         self.fromList = fromList;
     }
 
+    // The bolus screen the card came up over, held weakly so a closed screen isn't kept: Bolus goes back to a
+    // bolus already being entered there rather than starting another. Set by Nav.newCard, which pushes it.
+    private var _under as Lang.WeakReference? = null;
+
+    function covers(v as Ui.View?) as Void { _under = (v != null) ? v.weak() : null; }
+
+    function under() as Ui.View? {
+        var u = _under;
+        if (u == null || !u.stillAlive()) { return null; }
+        var v = u.get();
+        return (v instanceof Ui.View) ? v : null;
+    }
+
     function alert() as Lang.Dictionary { return _alert; }
 
     // A card can appear under a press meant for the screen it covers (START confirms a bolus there), so
@@ -101,7 +116,12 @@ class AlertNoticeView extends FaView {
     static const SETTLE_MS = 1000;
     private var _shownAtMs as Lang.Number? = null;
 
-    function onShow() as Void { _shownAtMs = System.getTimer(); }
+    function onShow() as Void {
+        _shownAtMs = System.getTimer();
+        Nav.cardShown(self);
+    }
+
+    function onHide() as Void { Nav.cardHidden(self); }
 
     function takesPressAt(nowMs as Lang.Number) as Lang.Boolean {
         var at = _shownAtMs;
@@ -127,10 +147,28 @@ class AlertNoticeView extends FaView {
     }
 
     // What the latest status says, not the card's copy: an alert that went, or that a remote may no longer
-    // clear, offers no Clear.
+    // clear, offers no Clear. One with actions offers those instead.
     function clearable() as Lang.Boolean {
         var now = Alerts.current(Alerts.idOf(_alert));
-        return now != null && Alerts.dismissable(now);
+        return now != null && Alerts.dismissable(now) && Alerts.actions(now).size() == 0;
+    }
+
+    // What the alert offers by the latest status: none once the phone has withdrawn it (answered on the
+    // phone, or a bolus delivered).
+    function actions() as Lang.Array {
+        var now = Alerts.current(Alerts.idOf(_alert));
+        return (now != null) ? Alerts.actions(now) : [];
+    }
+
+    function offersBolus() as Lang.Boolean { return Wire.contains(actions(), "bolus"); }
+
+    // A swipe or BACK dismisses the alert when it offers Dismiss, here and on the phone. One the phone has
+    // already withdrawn closes without sending anything.
+    function swipeDismisses() as Lang.Boolean { return Wire.contains(actions(), "dismiss"); }
+
+    // Taller than Clear, with the text above it starting higher to make room.
+    static function bolusRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
+        return [w * 0.20, h * 0.62, w * 0.60, h * 0.18];
     }
 
     static function clearRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
@@ -147,6 +185,8 @@ class AlertNoticeView extends FaView {
         var touch = Nav.isTouch();
         var clear = clearable();
         var gone = cleared();
+        var bolus = offersBolus();
+        var dismisses = swipeDismisses();
         var critical = Wire.text(_alert, "severity", "").equals("critical");
         // A cleared card keeps its title, greyed, so the user sees which alert went.
         dc.setColor(gone ? Gfx.COLOR_LT_GRAY : critical ? Gfx.COLOR_RED : Gfx.COLOR_YELLOW, Gfx.COLOR_TRANSPARENT);
@@ -157,13 +197,13 @@ class AlertNoticeView extends FaView {
                                        true);
         var title = (fitted != null) ? fitted : Wire.text(_alert, "title", "Alert");
         var titleH = (title.find("\n") != null) ? lineH * 2 : lineH;
-        var titleTop = h * 0.16;
+        var titleTop = bolus ? h * 0.12 : h * 0.16;
         dc.drawText(cx, titleTop + titleH / 2, Gfx.FONT_SMALL, title, vc);
         var body = gone ? "Cleared" : Wire.text(_alert, "body", "");
         if (body.length() > 0) {
             dc.setColor(gone ? Gfx.COLOR_GREEN : Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
             var bodyTop = titleTop + titleH + h * 0.02;
-            var bodyH = (clear ? h * 0.66 : h * 0.80) - bodyTop;
+            var bodyH = (bolus ? h * 0.60 : clear ? h * 0.66 : h * 0.80) - bodyTop;
             dc.drawText(cx, bodyTop + bodyH / 2, Gfx.FONT_XTINY,
                         Gfx.fitTextToArea(body, Gfx.FONT_XTINY, w * 0.80, bodyH, true), vc);
         }
@@ -174,8 +214,16 @@ class AlertNoticeView extends FaView {
             dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_XTINY, touch ? "Clear on pump" : "START: clear on pump", vc);
         }
+        if (bolus) {
+            var r = bolusRect(w, h);
+            dc.setColor(0x333333, Gfx.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
+            dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_SMALL, touch ? "Bolus" : "START: bolus", vc);
+        }
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        var close = touch ? "tap to close" : (clear ? "BACK to close" : "START to close");
+        var close = dismisses ? (touch ? "swipe to dismiss" : "BACK to dismiss")
+            : (touch ? "tap to close" : (clear || bolus ? "BACK to close" : "START to close"));
         dc.drawText(cx, h * 0.85, Gfx.FONT_XTINY, close, vc);
     }
 }
@@ -190,17 +238,57 @@ class AlertCardDelegate extends FaDelegate {
 
     function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         _view.pressedAt(System.getTimer());
-        if (!_view.takesPressAt(System.getTimer())) { return true; }
         var c = evt.getCoordinates();
+        return tapAt(c[0], c[1], System.getTimer());
+    }
+
+    // A tap at (x, y). On a card the swipe dismisses, a tap beside the button does nothing: one dismissing
+    // it read as the button's doing.
+    function tapAt(x as Lang.Numeric, y as Lang.Numeric, nowMs as Lang.Number) as Lang.Boolean {
+        if (!_view.takesPressAt(nowMs)) { return true; }
         var size = Nav.screenSize();
-        if (_view.clearable() && Nav.inRect(c[0], c[1], AlertNoticeView.clearRect(size[0], size[1]))) { return clear(); }
-        return close();
+        if (_view.offersBolus() && Nav.inRect(x, y, AlertNoticeView.bolusRect(size[0], size[1]))) { return bolus(); }
+        if (_view.clearable() && Nav.inRect(x, y, AlertNoticeView.clearRect(size[0], size[1]))) { return clear(); }
+        return _view.swipeDismisses() ? true : close();
     }
 
     function select() as Lang.Boolean {
         if (Nav.isTouch()) { return false; }
         if (!_view.takesPressAt(System.getTimer())) { return true; }
-        return _view.clearable() ? clear() : close();
+        if (_view.offersBolus()) { return bolus(); }
+        if (_view.clearable()) { return clear(); }
+        return _view.swipeDismisses() ? true : close();
+    }
+
+    // A swipe or BACK on a card whose alert offers Dismiss; any other card keeps the system's handling.
+    function back() as Lang.Boolean { return swipedAt(System.getTimer()); }
+    function nextPage() as Lang.Boolean { return Nav.isTouch() ? swipedAt(System.getTimer()) : false; }
+    function previousPage() as Lang.Boolean { return Nav.isTouch() ? swipedAt(System.getTimer()) : false; }
+
+    // Dismisses the alert: the phone withdraws it, here and there, and the card closes. Only the user's swipe
+    // or BACK does: a card closing itself once its alert has cleared (Nav.closeClearedAlert) sends nothing.
+    function swipedAt(nowMs as Lang.Number) as Lang.Boolean {
+        if (!_view.swipeDismisses()) { return false; }
+        if (!_view.takesPressAt(nowMs)) { return true; }
+        if (!Alerts.act(Alerts.idOf(_view.alert()), "dismiss", Status.now())) {
+            Banner.note("Phone not connected — not dismissed");
+        }
+        Nav.closeCard();
+        return true;
+    }
+
+    // Tells the phone, which withdraws the alert, and opens the bolus entry in the card's place, or goes back
+    // to the bolus the card came up over. When a bolus can't start, nothing is sent and the card stays,
+    // saying why.
+    private function bolus() as Lang.Boolean {
+        var a = Alerts.current(Alerts.idOf(_view.alert()));
+        if (a == null) { return close(); }
+        var now = Status.now();
+        if (!Nav.bolusFromAlert(a, now, _view.under())) {
+            var block = BolusFlow.startBlock(now);
+            Banner.note(block != null ? block : "Can't bolus now");
+        }
+        return true;
     }
 
     // A key going down, or a finger, before the press it makes: the card doesn't close itself under it.

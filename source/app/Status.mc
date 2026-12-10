@@ -237,8 +237,17 @@ module Status {
             || dismissable == null) {
             return null;
         }
-        return { "id" => id, "title" => title, "body" => body, "severity" => severity, "intent" => intent,
-                 "dismissable" => dismissable };
+        var out = { "id" => id, "title" => title, "body" => body, "severity" => severity, "intent" => intent,
+                    "dismissable" => dismissable } as Lang.Dictionary;
+        // What the watch may offer on it, and what its bolus entry starts from; each is left out when absent
+        // or unreadable, which offers nothing and starts an empty entry.
+        var actions = Wire.known(a, "actions", Wire.ALERT_ACTIONS);
+        if (actions != null && actions.size() > 0) { out["actions"] = actions; }
+        var carbs = Wire.int(a, "prefillCarbs", 0, Wire.MAX_CARBS_G);
+        if (carbs != null) { out["prefillCarbs"] = carbs; }
+        var food = Wire.int(a, "prefillFoodMU", 0, Wire.MAX_MU);
+        if (food != null) { out["prefillFoodMU"] = food; }
+        return out;
     }
 
     (:background)

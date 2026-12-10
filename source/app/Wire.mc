@@ -110,6 +110,20 @@ module Wire {
         return (v != null && contains(allowed, v)) ? v : null;
     }
 
+    // The tokens in a list that are in `allowed`, each once. One the watch doesn't know is left out rather
+    // than failing the list, so what a newer phone adds is ignored. Null when it isn't a list.
+    (:background)
+    function known(d as Lang.Dictionary, key as Lang.String, allowed as Lang.Array) as Lang.Array? {
+        var list = arr(d, key, 32);
+        if (list == null) { return null; }
+        var out = [] as Lang.Array;
+        for (var i = 0; i < list.size(); i += 1) {
+            var e = list[i];
+            if (e instanceof Lang.String && contains(allowed, e) && !contains(out, e)) { out.add(e); }
+        }
+        return out;
+    }
+
     (:background, :glance)
     function contains(list as Lang.Array, v as Lang.String) as Lang.Boolean {
         for (var i = 0; i < list.size(); i += 1) {
@@ -130,6 +144,8 @@ module Wire {
     const MAX_GLUCOSE = 1000;
     (:background, :glance)
     const MAX_ID = 64;
+    (:background)
+    const MAX_CARBS_G = 999;
 
     // MARK: Building what the watch sends.
 
@@ -214,5 +230,16 @@ module Wire {
 
     function dismiss(requestId as Lang.String, alertId as Lang.String) as Lang.Dictionary {
         return envelope("dismiss", { "requestId" => requestId, "alertId" => alertId });
+    }
+
+    // What a remote may offer on an alert, and answers with an alertAction. Neither doses: Bolus opens the
+    // watch's own bolus entry.
+    (:background)
+    const ALERT_ACTIONS = ["bolus", "dismiss"];
+
+    // The user's answer to an alert's action. The phone sends no reply: it withdraws the alert, and the next
+    // status no longer lists it.
+    function alertAction(requestId as Lang.String, alertId as Lang.String, action as Lang.String) as Lang.Dictionary {
+        return envelope("alertAction", { "requestId" => requestId, "alertId" => alertId, "action" => action });
     }
 }
