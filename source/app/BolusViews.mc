@@ -5,9 +5,17 @@ using Toybox.System;
 using Toybox.Timer;
 using Toybox.WatchUi as Ui;
 
-// Shown the first time the bolus is opened: where bolusing from the watch is turned on.
-class BolusIntroView extends FaView {
+// A screen of a bolus not yet sent. It tells Nav while it's the one showing, so an alert's card pushed over
+// it knows it covers a bolus being entered (Nav.newCard).
+class BolusFlowView extends FaView {
     function initialize() { FaView.initialize(); }
+    function onShow() as Void { Nav.flowShown(self); }
+    function onHide() as Void { Nav.flowHidden(self); }
+}
+
+// Shown the first time the bolus is opened: where bolusing from the watch is turned on.
+class BolusIntroView extends BolusFlowView {
+    function initialize() { BolusFlowView.initialize(); }
 
     function draw(dc as Gfx.Dc) as Void {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
@@ -39,8 +47,8 @@ class BolusIntroDelegate extends FaDelegate {
 }
 
 // Dialing the bolus: carbs through the calculator, or units.
-class BolusEntryView extends FaView {
-    function initialize() { FaView.initialize(); }
+class BolusEntryView extends BolusFlowView {
+    function initialize() { BolusFlowView.initialize(); }
 
     static function chipRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         return [w / 2 - w * 0.24, h * 0.09, w * 0.48, h * 0.14];
@@ -213,7 +221,7 @@ class BolusEntryDelegate extends FaDelegate {
 // there only brings back the question with the new doses, so a press aimed at the old ones never picks one.
 // If the question no longer applies (under 70, stale, or correcting no longer changes the dose), a full
 // screen says that too, and any press goes back to the dose screen.
-class CorrectionView extends FaView {
+class CorrectionView extends BolusFlowView {
     // On a button watch, the half START picks: 0 left, 1 right. It starts on the right, carbs only.
     public var cursor as Lang.Number = 1;
     // What the screen shows: the doses and which question. A change is noticed against it.
@@ -225,7 +233,7 @@ class CorrectionView extends FaView {
     public var changed as Lang.Boolean = false;
 
     function initialize(now as Lang.Number) {
-        FaView.initialize();
+        BolusFlowView.initialize();
         _shown = shownKey(BolusFlow.correctionDoses(now));
         _shownGlucose = Status.glucose();
     }
@@ -535,14 +543,14 @@ class CorrectionDelegate extends FaDelegate {
 // it, or a fresh one arrives), a full screen says so, as the correction question's does, and any press goes
 // back to the dose screen. Doses that change while it shows are drawn again, and a press aimed at the old
 // ones picks nothing.
-class StaleBolusView extends FaView {
+class StaleBolusView extends BolusFlowView {
     // On a button watch, the choice START picks. It starts on carbs only.
     public var cursor as Lang.Number = 0;
     // The doses the screen showed, so a press is only taken for doses the user saw.
     public var shown as Lang.String = "";
 
     function initialize(now as Lang.Number) {
-        FaView.initialize();
+        BolusFlowView.initialize();
         shown = shownKey(now);
     }
 
@@ -568,6 +576,7 @@ class StaleBolusView extends FaView {
     }
 
     function onShow() as Void {
+        BolusFlowView.onShow();
         // Buttons start on the choice that doesn't correct from the old reading.
         cursor = 1;
     }
@@ -699,7 +708,7 @@ class StaleBolusDelegate extends FaDelegate {
 
 // The deliberate confirm: tap 1 → 2 → 3 in order on a touch watch (a wrong tap starts over), or hold UP
 // then hold START on a button watch. Then the request's progress, from the phone.
-class HoldView extends FaView {
+class HoldView extends BolusFlowView {
     private var _taps as Lang.Number = 0;
     public var armed as Lang.Boolean = false;
     public var holdProgress as Lang.Float = 0.0;
@@ -712,13 +721,17 @@ class HoldView extends FaView {
     // over where Go on was, and Go on is gone.
     public var cantConfirm as Lang.Boolean = false;
 
-    function initialize() { FaView.initialize(); }
+    function initialize() { BolusFlowView.initialize(); }
 
-    function onShow() as Void { covered = false; }
+    function onShow() as Void {
+        BolusFlowView.onShow();
+        covered = false;
+    }
 
     // Covered (an alert card, say), the confirm starts over: the release of a hold goes to the view on top,
     // so a hold left running here would finish and send a bolus the user had let go of.
     function onHide() as Void {
+        BolusFlowView.onHide();
         var t = _homeTimer;
         if (t != null) { t.stop(); }
         _homeTimer = null;

@@ -372,9 +372,47 @@ module Alerts {
         return null;
     }
 
+    // MARK: Actions. An alert that offers them (the missed-meal alert: Bolus and Dismiss) is answered here as
+    // on the phone, and answering either way clears it on both: the phone withdraws it, and the next status
+    // no longer lists it. Neither doses.
+
+    // The latest Dismiss sent, whose transmit error is shown; a Bolus needs none, as the bolus it opens
+    // clears the alert too. Apart from _dismissId, which is a clear on the pump.
+    var _actionDismissId as Lang.String? = null;
+
+    // What `a` offers, in the order the watch lays them out; none for an alert that offers nothing.
+    function actions(a as Lang.Dictionary) as Lang.Array {
+        var list = a["actions"];
+        if (!(list instanceof Lang.Array)) { return []; }
+        var out = [] as Lang.Array;
+        for (var i = 0; i < Wire.ALERT_ACTIONS.size(); i += 1) {
+            var action = Wire.ALERT_ACTIONS[i] as Lang.String;
+            if (Wire.contains(list, action)) { out.add(action); }
+        }
+        return out;
+    }
+
+    // Sends the user's answer. False when the phone isn't reachable or the transmit throws.
+    function act(alertId as Lang.String, action as Lang.String, now as Lang.Number) as Lang.Boolean {
+        var id = Link.newRoutineId(now);
+        var sent = Link.transmit(Wire.alertAction(id, alertId, action),
+                                 new SendListener(new Lang.Method(Alerts, :actionDismissFailed), id), now);
+        if (action.equals("dismiss")) { _actionDismissId = sent ? id : null; }
+        return sent;
+    }
+
+    // A Dismiss that didn't reach the phone leaves the alert listed, so the Alerts screen says to try again.
+    function actionDismissFailed(id as Lang.String) as Void {
+        var mine = _actionDismissId;
+        if (mine == null || !mine.equals(id)) { return; }
+        _actionDismissId = null;
+        _dismissNote = "Not sent — try again";
+    }
+
     function note() as Lang.String? { return _dismissNote; }
 
     function reset() as Void {
+        _actionDismissId = null;
         _dismissId = null;
         _dismissNote = null;
         _cleared = [];

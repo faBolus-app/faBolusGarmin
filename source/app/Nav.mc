@@ -114,17 +114,98 @@ module Nav {
             }
             return;
         }
+        openEntry(now, null, false);
+    }
+
+    // Bolus, on an alert that offers it (the missed-meal alert): tells the phone, which withdraws the alert,
+    // then opens the bolus button's own entry in the card's place. The alert never doses: the entry starts
+    // from its pre-fill when it carries one the entry can take, and the dose is confirmed as any other. False,
+    // sending nothing, when a bolus can't start now; the card stays, and BolusFlow.startBlock says why.
+    //
+    // A card that came up over a bolus being entered (`under`) closes back to it as it is, so what the user
+    // dialed is never lost: the pre-fill goes in only when that entry is still empty.
+    function bolusFromAlert(a as Lang.Dictionary, now as Lang.Number, under as Ui.View?) as Lang.Boolean {
+        if (!BolusFlow.canStart(now)) { return false; }
+        Alerts.act(Alerts.idOf(a), "bolus", now);
+        if (inBolusFlow(under)) {
+            if ((under instanceof BolusEntryView || under instanceof BolusIntroView) && BolusFlow.entryEmpty()) {
+                fillFrom(a);
+            }
+            closeCard();
+            return true;
+        }
+        openEntry(now, a, true);
+        return true;
+    }
+
+    // A screen of a bolus not yet sent: the entry, the first-bolus intro before it, or a question or confirm
+    // after it.
+    function inBolusFlow(v as Ui.View?) as Lang.Boolean {
+        return v instanceof BolusEntryView || v instanceof BolusIntroView || v instanceof CorrectionView
+            || v instanceof StaleBolusView || v instanceof HoldView;
+    }
+
+    function fillFrom(a as Lang.Dictionary) as Void {
+        BolusFlow.prefill(Wire.int(a, "prefillCarbs", 0, Wire.MAX_CARBS_G), Wire.int(a, "prefillFoodMU", 0, Wire.MAX_MU));
+    }
+
+    // The bolus screen showing now, or null. Each of them records itself when shown and clears itself when
+    // hidden (BolusFlowView), so the code pushing an alert's card knows whether it covers a bolus being
+    // entered, without asking the system what's on top. Held weakly, so a closed screen isn't kept.
+    var _flowShown as Lang.WeakReference? = null;
+
+    function flowShown(v as Ui.View) as Void { _flowShown = v.weak(); }
+
+    function flowHidden(v as Ui.View) as Void {
+        if (flowView() == v) { _flowShown = null; }
+    }
+
+    function flowView() as Ui.View? {
+        var w = _flowShown;
+        if (w == null || !w.stillAlive()) { return null; }
+        var v = w.get();
+        return (v instanceof Ui.View) ? v : null;
+    }
+
+    // A fresh entry, started from `prefillFrom`'s pre-fill when it has one; `replace` takes the place of the
+    // view on top (an alert's card) rather than going over it.
+    function openEntry(now as Lang.Number, prefillFrom as Lang.Dictionary?, replace as Lang.Boolean) as Void {
         BolusFlow.forgetIfSettled();
         BolusFlow.reset();
+        if (prefillFrom != null) { fillFrom(prefillFrom); }
         // The entry's dose and gate rest on what the phone says now: ask it at once, with a fresh CGM read.
         Controller.checkPhone(now);
         if (!introShown()) {
             Store.save(Store.INTRO_SHOWN, true);
-            Ui.pushView(new BolusIntroView(), new BolusIntroDelegate(), Ui.SLIDE_LEFT);
+            open(new BolusIntroView(), new BolusIntroDelegate(), replace);
             return;
         }
         var v = new BolusEntryView();
-        Ui.pushView(v, new BolusEntryDelegate(v), Ui.SLIDE_LEFT);
+        open(v, new BolusEntryDelegate(v), replace);
+    }
+
+    // For tests: when set, the entry's views are added here rather than shown, and a card closed (back to a
+    // bolus, or dismissed) as "closed".
+    var testOpened as Lang.Array? = null;
+
+    function closeCard() as Void {
+        var opened = testOpened;
+        if (opened != null) {
+            opened.add("closed");
+        } else {
+            Ui.popView(Ui.SLIDE_DOWN);
+        }
+    }
+
+    function open(v as Ui.View, d as Ui.BehaviorDelegate, replace as Lang.Boolean) as Void {
+        var opened = testOpened;
+        if (opened != null) {
+            opened.add(v);
+        } else if (replace) {
+            Ui.switchToView(v, d, Ui.SLIDE_LEFT);
+        } else {
+            Ui.pushView(v, d, Ui.SLIDE_LEFT);
+        }
     }
 
     function introShown() as Lang.Boolean {
@@ -146,8 +227,39 @@ module Nav {
 
     // An alert's card, new or tapped in the list.
     function pushAlert(a as Lang.Dictionary, fromList as Lang.Boolean) as Void {
-        var v = new AlertNoticeView(a, fromList);
+        var v = newCard(a, fromList);
         Ui.pushView(v, new AlertCardDelegate(v), Ui.SLIDE_UP);
+    }
+
+    // The card, with the bolus screen it comes up over, if any; one from the Alerts screen covers none. A card
+    // over another card covers what that one covers, so a bolus being entered under a stack of cards is still
+    // the one Bolus goes back to.
+    function newCard(a as Lang.Dictionary, fromList as Lang.Boolean) as AlertNoticeView {
+        var v = new AlertNoticeView(a, fromList);
+        if (!fromList) {
+            var covered = flowView();
+            var card = cardView();
+            if (covered == null && card != null) { covered = card.under(); }
+            v.covers(covered);
+        }
+        return v;
+    }
+
+    // The alert card showing now, or null; recorded as the bolus screens are (AlertNoticeView's onShow and
+    // onHide), held weakly.
+    var _cardShown as Lang.WeakReference? = null;
+
+    function cardShown(v as AlertNoticeView) as Void { _cardShown = v.weak(); }
+
+    function cardHidden(v as AlertNoticeView) as Void {
+        if (cardView() == v) { _cardShown = null; }
+    }
+
+    function cardView() as AlertNoticeView? {
+        var w = _cardShown;
+        if (w == null || !w.stillAlive()) { return null; }
+        var v = w.get();
+        return (v instanceof AlertNoticeView) ? v : null;
     }
 
     // When a cleared alert's card last closed itself, by System.getTimer().

@@ -117,6 +117,25 @@ module BolusFlow {
     // What the food entry holds: milliunits with carbs off, grams otherwise. Zero is a correction only.
     function foodAmount() as Lang.Number { return Status.carbsOff() ? foodMU : carbs; }
 
+    // Nothing dialed: no units, and no food of either kind.
+    function entryEmpty() as Lang.Boolean { return unitsMU == 0 && carbs == 0 && foodMU == 0; }
+
+    // Starts a fresh entry from an alert's pre-fill: the calculator, with the food the phone suggested, for
+    // the user to change and confirm as any other dose. Only the kind the pump takes now (grams with carbs
+    // on, insulin with carbs off) and only within the dial, so a pre-fill is never read as the other kind
+    // nor cut to fit. False, leaving the entry as it was, when there's none the entry can take.
+    function prefill(carbsG as Lang.Number?, foodMilliunits as Lang.Number?) as Lang.Boolean {
+        if (Status.carbsOff()) {
+            if (foodMilliunits == null || foodMilliunits <= 0 || foodMilliunits > dialMax()) { return false; }
+            foodMU = foodMilliunits;
+        } else {
+            if (carbsG == null || carbsG <= 0 || carbsG > MAX_CARBS) { return false; }
+            carbs = carbsG;
+        }
+        mode = "carbs";
+        return true;
+    }
+
     // The lower of the remote limit and the pump's max bolus, whichever are known.
     function dialMax() as Lang.Number {
         var top = DIAL_MAX_MU;
