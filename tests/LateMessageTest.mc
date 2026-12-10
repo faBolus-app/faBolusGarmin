@@ -188,6 +188,8 @@ module LateMessageTest {
         var bg = new PostRecorder();
         bg.notifyNew();
         Support.eq(bg.posts, ["app.pumpDisconnected"]);
+        // Its notification names the alert already shown too: it dismisses every earlier one.
+        Support.eq(bg.shown, [["app.pumpDisconnected", "Low insulin"]]);
         for (var i = 0; i < 2; i += 1) {
             Test.assert(Status.accept(Support.status({ "alerts" => [] }), NOW + 1));
             bg.notifyNew();
@@ -312,5 +314,12 @@ class PostRecorder extends BgServiceDelegate {
 
     function initialize() { BgServiceDelegate.initialize(); }
 
-    function post(a as Lang.Dictionary) as Void { posts.add(Alerts.idOf(a)); }
+    // Each post's subtitle alert and body, as posted.
+    var shown as Lang.Array = [];
+
+    function post(due as Lang.Array, list as Lang.Array) as Void {
+        for (var i = 0; i < due.size(); i += 1) { posts.add(Alerts.idOf(due[i] as Lang.Dictionary)); }
+        var first = due[0] as Lang.Dictionary;
+        shown.add([Alerts.idOf(first), Alerts.otherTitles(list, Alerts.idOf(first))]);
+    }
 }

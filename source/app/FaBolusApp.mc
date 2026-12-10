@@ -155,8 +155,25 @@ module Controller {
         // five-second redraw.
         var ended = Banner.expired(System.getTimer());
         if (Nav.askEnded(now)) { ended = true; }
+        // A card whose alert cleared closes once nobody is pressing it; the tick checks again each second, so
+        // one pressed a moment ago, or one surfacing from under another, closes soon after.
+        if (_foreground && Nav.closeClearedAlert(views(), System.getTimer())) { changed = true; }
         if (changed || ended || now % 5 == 0) { Ui.requestUpdate(); }
     }
+
+    // The view stack cleared cards are closed on: the app's, or a test's.
+    var _views as ViewStack? = null;
+
+    function views() as ViewStack {
+        var v = _views;
+        if (v == null) {
+            v = new ViewStack();
+            _views = v;
+        }
+        return v;
+    }
+
+    function setViews(v as ViewStack?) as Void { _views = v; }
 
     // The user is about to bolus: ask the phone now, with a fresh CGM read, rather than at the next poll.
     // True when a poll went, or one is already waiting for its answer (it asks for the reading next time).
@@ -204,6 +221,8 @@ module Controller {
         _lastPublishAt = 0;
         _behindPollAt = 0;
         _phoneAway = false;
+        _foreground = false;
+        _views = null;
     }
 
     // The background service saved a status or config: load it. The service registered its own listener
@@ -238,6 +257,10 @@ module Controller {
             }
         }
         Alerts.recordShown(list, shown, Status.now());
+        // A card on top whose alert this status cleared closes now. Not after a push: the push may not have
+        // reached the stack yet, so the top read would be the card under it and the pop would take the new one.
+        // The tick closes it a second later, once the user closes the cards over it.
+        if (shown.size() == 0) { Nav.closeClearedAlert(views(), System.getTimer()); }
     }
 
     // False when the card couldn't be shown, so the alert stays unseen and is shown next time.

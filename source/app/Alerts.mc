@@ -215,6 +215,28 @@ module Alerts {
         return out;
     }
 
+    // The titles of the alerts in `list` other than `id`, in the phone's order, one a line: the body of the
+    // background service's notification, which replaces every earlier one. At most four, then how
+    // many more.
+    (:background)
+    function otherTitles(list as Lang.Array, id as Lang.String) as Lang.String {
+        var out = "";
+        var n = 0;
+        var more = 0;
+        for (var i = 0; i < list.size(); i += 1) {
+            var a = list[i];
+            if (!(a instanceof Lang.Dictionary) || idOf(a).equals(id)) { continue; }
+            if (n >= 4) {
+                more += 1;
+                continue;
+            }
+            out += (n > 0 ? "\n" : "") + Wire.text(a, "title", "Alert");
+            n += 1;
+        }
+        if (more > 0) { out += "\n+" + more.toString() + " more"; }
+        return out;
+    }
+
     (:background)
     function loadSet(key as Lang.String) as Lang.Array {
         var v = Storage.getValue(key);

@@ -69,6 +69,7 @@ module Support {
         Controller.reset();
         Banner.reset();
         Nav.reset();
+        Nav.resetCards();
         Link.testReachable = true;
         Link.testSuppressTransmit = true;
     }

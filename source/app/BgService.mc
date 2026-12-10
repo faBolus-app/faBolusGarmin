@@ -65,9 +65,15 @@ class BgServiceDelegate extends System.ServiceDelegate {
         }
     }
 
-    // A notification for each new alert the phone says should vibrate; a quiet one waits for the app. Not
+    // A notification for the new alerts the phone says should vibrate; a quiet one waits for the app. Not
     // one the open app has already shown (it buzzed then), unless that one left the list and came back
-    // while the app was closed. One that couldn't be posted stays new and is tried again next time.
+    // while the app was closed. If it couldn't be posted they stay new and are tried again next time.
+    //
+    // Connect IQ can't take back a notification: the only way one goes is a later post dismissing every
+    // earlier one (`:dismissPrevious`, on by default). So each post names every alert the phone lists now,
+    // the new one first: an earlier notification it dismisses loses nothing still active, and one for an
+    // alert that has cleared is gone with the next post. One left standing after its alert cleared, with
+    // no new alert to post, stays until the user dismisses it; the open app shows the truth.
     function notifyNew() as Void {
         if (!(Toybox has :Notifications) || !(Notifications has :showNotification)) { return; }
         var list = Alerts.list();
@@ -77,14 +83,15 @@ class BgServiceDelegate extends System.ServiceDelegate {
         var gone = Store.map(Store.ALERTS_GONE);
         var at = Store.map(Store.BG_NOTIFIED_AT);
         var posted = [] as Lang.Array;
-        for (var i = 0; i < due.size(); i += 1) {
-            var a = due[i] as Lang.Dictionary;
+        if (due.size() > 0) {
             try {
-                post(a);
-                var id = Alerts.idOf(a);
-                posted.add(id);
-                // The notification stands until the app sees the alert leave the list again.
-                at[id] = Alerts.goneCount(gone, id);
+                post(due, list);
+                for (var i = 0; i < due.size(); i += 1) {
+                    var id = Alerts.idOf(due[i] as Lang.Dictionary);
+                    posted.add(id);
+                    // Counted as standing until the app sees the alert leave the list again.
+                    at[id] = Alerts.goneCount(gone, id);
+                }
             } catch (e) {
                 // Left new; tried again next time.
             }
@@ -99,9 +106,14 @@ class BgServiceDelegate extends System.ServiceDelegate {
         }
     }
 
+    // One notification: the most severe new alert's title, and every other alert listed now in the body.
     // Separate so tests can record the posts.
-    function post(a as Lang.Dictionary) as Void {
-        Notifications.showNotification("faBolus", Wire.text(a, "title", "Alert"), null);
+    function post(due as Lang.Array, list as Lang.Array) as Void {
+        var first = due[0] as Lang.Dictionary;
+        var others = Alerts.otherTitles(list, Alerts.idOf(first));
+        var options = { :dismissPrevious => true } as Notifications.ShowNotificationOptions;
+        if (others.length() > 0) { options[:body] = others; }
+        Notifications.showNotification("faBolus", Wire.text(first, "title", "Alert"), options);
     }
 }
 

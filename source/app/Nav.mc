@@ -50,6 +50,8 @@ module Nav {
     // bolus started elsewhere leaves it "Cancel", so a note says it went. The phone hasn't answered lately:
     // ask it now, so the button shows what it says.
     function pressCancel(now as Lang.Number) as Void {
+        // A cleared alert's card closed itself just now: the press may have been meant for the card.
+        if (!pressAfterCardTaken(System.getTimer())) { return; }
         var sent = BolusFlow.cancel(now);
         var warning = BolusFlow.cancelWarning(sent, now);
         if (warning != null) {
@@ -148,6 +150,30 @@ module Nav {
         Ui.pushView(v, new AlertCardDelegate(v), Ui.SLIDE_UP);
     }
 
+    // When a cleared alert's card last closed itself, by System.getTimer().
+    var _cardClosedAtMs as Lang.Number? = null;
+
+    // Closes the card on top of `stack` if its alert has cleared and nobody is pressing it: one card a call,
+    // so cards stacked over it close one by one, each judged when it's on top (a card under another can't be
+    // popped, and shows "Cleared" until it surfaces). Anything but an alert card is never popped. True when
+    // one closed.
+    function closeClearedAlert(stack as ViewStack, nowMs as Lang.Number) as Lang.Boolean {
+        var top = stack.top();
+        if (!(top instanceof AlertNoticeView) || !top.closesAt(nowMs)) { return false; }
+        stack.pop();
+        _cardClosedAtMs = nowMs;
+        return true;
+    }
+
+    // A press counts unless a card closed itself within its settle time: the press may have been meant for
+    // the card, as one that lands on a card just shown may be meant for the screen beneath.
+    function pressAfterCardTaken(nowMs as Lang.Number) as Lang.Boolean {
+        var at = _cardClosedAtMs;
+        return at == null || nowMs - at >= AlertNoticeView.SETTLE_MS || nowMs < at;
+    }
+
+    function resetCards() as Void { _cardClosedAtMs = null; }
+
     function isTouch() as Lang.Boolean {
         var s = System.getDeviceSettings();
         return (s has :isTouchScreen) ? (s.isTouchScreen == true) : false;
@@ -161,6 +187,18 @@ module Nav {
         var s = System.getDeviceSettings();
         return [s.screenWidth, s.screenHeight];
     }
+}
+
+// The app's view stack, as `Nav.closeClearedAlert` sees it; tests give their own.
+class ViewStack {
+    function initialize() {}
+
+    function top() as Ui.View? {
+        if (!(Ui has :getCurrentView)) { return null; }
+        return Ui.getCurrentView()[0];
+    }
+
+    function pop() as Void { Ui.popView(Ui.SLIDE_DOWN); }
 }
 
 // Swipes between the screens, for a screen with nothing else to press.
