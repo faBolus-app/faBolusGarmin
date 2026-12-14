@@ -96,6 +96,12 @@ module Prefs {
             if (mute == null) { return null; }
             out["muteOneWayNotice"] = mute;
         }
+        // Absent: Tia mode off. A rounding this watch doesn't know is refused, as any unknown token is.
+        if (bolus.hasKey("oddCarbs")) {
+            var odd = Wire.token(bolus, "oddCarbs", ["down", "up"]);
+            if (odd == null) { return null; }
+            out["oddCarbs"] = odd;
+        }
         // Absent: dots. A style this watch doesn't know is refused, as any unknown token is.
         if (glucose.hasKey("plotStyle")) {
             var style = Wire.token(glucose, "plotStyle", ["dots", "line"]);
@@ -276,5 +282,10 @@ module Prefs {
     function muteOneWayNotice() as Lang.Boolean {
         var v = value("muteOneWayNotice");
         return (v instanceof Lang.Boolean) ? v as Lang.Boolean : false;
+    }
+    // The phone's Tia mode: "down" or "up", how an even carb amount is made odd; null while it's off.
+    function oddCarbs() as Lang.String? {
+        var v = value("oddCarbs");
+        return (v instanceof Lang.String) ? v as Lang.String : null;
     }
 }

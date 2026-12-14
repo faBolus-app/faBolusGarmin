@@ -13,6 +13,10 @@ wrong tree.
 
 ### Added
 
+- The phone's Tia mode (Settings → Bolus & entry, off by default) reaches the watch as the config's
+  `bolus.oddCarbs` (`down` or `up`). On, the carb dial takes only odd amounts or none: the step's
+  multiples, an even one a gram down or up, so a 5 g step dials 5, 9, 15, 19 rounding down. A pre-fill that
+  arrives even starts odd. An unknown rounding refuses the config; a config without the field is off.
 - The phone's Auto-accept corrections (Settings → Bolus & entry, off by default) reaches the watch as the
   config's `bolus.autoAcceptCorrection`. On, the watch doesn't ask "Add a correction?" / "Reduce the
   bolus?": the dose screen shows the corrected dose with "Correction added (auto)" or "Bolus reduced
