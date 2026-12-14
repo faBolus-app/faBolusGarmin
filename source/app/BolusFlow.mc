@@ -104,6 +104,12 @@ module BolusFlow {
             if (foodMU > top) { foodMU = top; }
         } else {
             foodMU = 0;
+            var odd = Prefs.oddCarbs();
+            if (odd != null) {
+                // Tia mode: the step's multiples, each made odd.
+                carbs = OddCarbs.step(carbs, Prefs.carbStep(), direction > 0, odd.equals("up"), MAX_CARBS);
+                return;
+            }
             carbs += direction * Prefs.carbStep();
             if (carbs < 0) { carbs = 0; }
             if (carbs > MAX_CARBS) { carbs = MAX_CARBS; }
@@ -131,6 +137,10 @@ module BolusFlow {
         } else {
             if (carbsG == null || carbsG <= 0 || carbsG > MAX_CARBS) { return false; }
             carbs = carbsG;
+            // The phone sends Tia mode's pre-fill odd already; one from before the setting changed is made odd
+            // here, so the entry starts as one the phone takes.
+            var odd = Prefs.oddCarbs();
+            if (odd != null) { carbs = OddCarbs.apply(carbsG, odd.equals("up"), MAX_CARBS); }
         }
         mode = "carbs";
         return true;
