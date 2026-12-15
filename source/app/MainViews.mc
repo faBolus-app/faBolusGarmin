@@ -13,6 +13,12 @@ class MainView extends FaView {
         _showBolus = showBolus;
     }
 
+    function showsBolus() as Lang.Boolean { return _showBolus; }
+
+    // Recorded while shown, so an alert card coming up over it knows (Nav.newCard).
+    function onShow() as Void { if (_showBolus) { Nav.bolusScreenShown(self); } }
+    function onHide() as Void { Nav.bolusScreenHidden(self); }
+
     static function buttonRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         var bw = w * 0.58;
         var bh = h * 0.15;
@@ -82,6 +88,9 @@ class MainDelegate extends FaDelegate {
 // A screen that is only the bolus button.
 class BolusOnlyView extends FaView {
     function initialize() { FaView.initialize(); }
+
+    function onShow() as Void { Nav.bolusScreenShown(self); }
+    function onHide() as Void { Nav.bolusScreenHidden(self); }
 
     static function buttonRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         var bw = w * 0.60;
