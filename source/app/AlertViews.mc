@@ -97,7 +97,9 @@ class AlertNoticeView extends FaView {
     }
 
     // The bolus screen the card came up over, held weakly so a closed screen isn't kept: Bolus goes back to a
-    // bolus already being entered there rather than starting another. Set by Nav.newCard, which pushes it.
+    // bolus already being entered there rather than starting another, and a bolus started from the card
+    // over the screen with the bolus button closes back to that screen once sent. Set by Nav.newCard, which
+    // pushes it.
     private var _under as Lang.WeakReference? = null;
 
     function covers(v as Ui.View?) as Void { _under = (v != null) ? v.weak() : null; }

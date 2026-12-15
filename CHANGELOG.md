@@ -58,6 +58,8 @@ wrong tree.
 
 ### Fixed
 
+- A bolus started from an alert card's Bolus, with the card right over the bolus screen, closes back to
+  that screen once sent, rather than putting a second one over it (leaving took two BACKs).
 - A status Connect IQ held while the app was closed is no longer shown or used as current when it's handed
   over: a value's age is the older of the phone's view plus the time since it arrived, and the watch's clock
   less when it was measured. A status sent before the one held never replaces it, however late it arrives,

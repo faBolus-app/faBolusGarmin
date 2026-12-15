@@ -326,6 +326,52 @@ module MissedMealTest {
         return true;
     }
 
+    // A card right over the screen with the bolus button knows it: a bolus started from the card closes back
+    // to that screen once sent, rather than putting a second one over it. Over the glucose-only screen, or
+    // over another card, it closes to the bolus screen as before.
+    (:test)
+    function aCardOverTheBolusScreenClosesBackToIt(logger as Test.Logger) as Lang.Boolean {
+        withAlert(item({}), false);
+        var a = Alerts.current(ID) as Lang.Dictionary;
+        var main = new MainView(true);
+        main.onShow();
+        var card = Nav.newCard(a, false);
+        Test.assert(card.under() == main);
+        main.onHide();
+        card.onShow();
+        // Another card over this one covers no bolus screen: the first card is under it.
+        Test.assert(Nav.newCard(a, false).under() == null);
+        card.onHide();
+        Test.assert(Nav.bolusFromAlert(a, NOW, card.under()));
+        Test.assert((opened()[0] as Lang.Object) instanceof BolusEntryView);
+        Nav.testOpened = [];
+        Nav.leaveConfirm(new HoldView());
+        Support.eq(opened(), ["popped", "popped"]);
+
+        // The bolus-only screen is the screen with the bolus button too.
+        withAlert(item({}), false);
+        var only = new BolusOnlyView();
+        only.onShow();
+        Test.assert(Nav.newCard(a, false).under() == only);
+        only.onHide();
+
+        // Over the glucose-only screen the entry closes to the bolus screen.
+        withAlert(item({}), false);
+        var glucose = new MainView(false);
+        glucose.onShow();
+        var other = Nav.newCard(a, false);
+        Test.assert(other.under() == null);
+        glucose.onHide();
+        Test.assert(Nav.bolusFromAlert(a, NOW, other.under()));
+        Nav.testOpened = [];
+        Nav.leaveConfirm(new HoldView());
+        var o = opened();
+        Support.eq(o.size(), 2);
+        Support.eq(o[0] as Lang.Object, "popped");
+        Test.assert((o[1] as Lang.Object) instanceof MainView);
+        return true;
+    }
+
     // The card learns what it covers from the bolus screens themselves, when it's pushed: one pushed while
     // the entry shows covers it, and Bolus on it goes back there with what was dialed. One from the Alerts
     // screen, or pushed once the entry is gone, covers nothing.

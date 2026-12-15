@@ -95,6 +95,7 @@ module Nav {
         _askedAt = 0;
         _entryOverBolusScreen = true;
         _requestShownFor = null;
+        _bolusScreenShown = null;
     }
 
     // The bolus button. With a bolus to cancel it cancels; otherwise it opens entry when a bolus may start.
@@ -141,6 +142,9 @@ module Nav {
         }
         if (isRequestScreen(under)) { closeCard(); }
         openEntry(now, a, true);
+        // Right over the screen with the bolus button, the entry closes back to it once the request is sent,
+        // rather than putting a second one over it.
+        if (isBolusScreen(under)) { _entryOverBolusScreen = true; }
         return true;
     }
 
@@ -229,13 +233,14 @@ module Nav {
         Ui.switchToView(v, new BolusEntryDelegate(v), Ui.SLIDE_LEFT);
     }
 
-    // The entry went over a screen with the bolus button (its own press), not in an alert card's place.
+    // The entry went over a screen with the bolus button: its own press, or an alert card's Bolus with that
+    // screen right under the card.
     var _entryOverBolusScreen as Lang.Boolean = true;
 
     // Once the request is with the phone, its progress shows on the bolus screen, on the line under the
     // reading and on the button (Cancel until it ends), rather than on a screen of its own: the confirm and
-    // the entry under it close. An entry that took an alert card's place closes to the bolus screen, as the
-    // screen under the card may have none. The request screen brought back over another screen
+    // the entry under it close. An entry that took the place of an alert card over another screen closes to
+    // the bolus screen, as that screen has none. The request screen brought back over another screen
     // (noticeRequest) closes back to it.
     function leaveConfirm(v as HoldView) as Void {
         if (v.asRequest) {
@@ -315,18 +320,44 @@ module Nav {
         Ui.pushView(v, new AlertCardDelegate(v), Ui.SLIDE_UP);
     }
 
-    // The card, with the bolus screen it comes up over, if any; one from the Alerts screen covers none. A card
-    // over another card covers what that one covers, so a bolus being entered under a stack of cards is still
-    // the one Bolus goes back to.
+    // The card, with the bolus screen it comes up over, if any: a bolus being entered, or the screen with the
+    // bolus button. One from the Alerts screen covers none. A card over another card covers the bolus being
+    // entered that one covers, so it's still the one Bolus goes back to; not the screen with the button,
+    // which isn't under it (the other card is).
     function newCard(a as Lang.Dictionary, fromList as Lang.Boolean) as AlertNoticeView {
         var v = new AlertNoticeView(a, fromList);
         if (!fromList) {
             var covered = flowView();
             var card = cardView();
-            if (covered == null && card != null) { covered = card.under(); }
+            if (covered == null && card != null) {
+                var u = card.under();
+                if (inBolusFlow(u)) { covered = u; }
+            }
+            if (covered == null && card == null) { covered = bolusScreenView(); }
             v.covers(covered);
         }
         return v;
+    }
+
+    // The screen with the bolus button showing now (the glance, or the bolus-only screen), or null; recorded
+    // as the bolus screens are, held weakly.
+    var _bolusScreenShown as Lang.WeakReference? = null;
+
+    function bolusScreenShown(v as Ui.View) as Void { _bolusScreenShown = v.weak(); }
+
+    function bolusScreenHidden(v as Ui.View) as Void {
+        if (bolusScreenView() == v) { _bolusScreenShown = null; }
+    }
+
+    function bolusScreenView() as Ui.View? {
+        var w = _bolusScreenShown;
+        if (w == null || !w.stillAlive()) { return null; }
+        var v = w.get();
+        return (v instanceof Ui.View) ? v : null;
+    }
+
+    function isBolusScreen(v as Ui.View?) as Lang.Boolean {
+        return v instanceof BolusOnlyView || (v instanceof MainView && (v as MainView).showsBolus());
     }
 
     // The alert card showing now, or null; recorded as the bolus screens are (AlertNoticeView's onShow and
