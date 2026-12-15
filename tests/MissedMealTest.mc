@@ -327,8 +327,8 @@ module MissedMealTest {
     }
 
     // A card right over the screen with the bolus button knows it: a bolus started from the card closes back
-    // to that screen once sent, rather than putting a second one over it. Over the glucose-only screen, or
-    // over another card, it closes to the bolus screen as before.
+    // to that screen once sent, rather than putting a second one over it. Over the glucose-only screen it
+    // closes to the bolus screen.
     (:test)
     function aCardOverTheBolusScreenClosesBackToIt(logger as Test.Logger) as Lang.Boolean {
         withAlert(item({}), false);
@@ -338,10 +338,6 @@ module MissedMealTest {
         var card = Nav.newCard(a, false);
         Test.assert(card.under() == main);
         main.onHide();
-        card.onShow();
-        // Another card over this one covers no bolus screen: the first card is under it.
-        Test.assert(Nav.newCard(a, false).under() == null);
-        card.onHide();
         Test.assert(Nav.bolusFromAlert(a, NOW, card.under()));
         Test.assert((opened()[0] as Lang.Object) instanceof BolusEntryView);
         Nav.testOpened = [];
@@ -369,6 +365,34 @@ module MissedMealTest {
         Support.eq(o.size(), 2);
         Support.eq(o[0] as Lang.Object, "popped");
         Test.assert((o[1] as Lang.Object) instanceof MainView);
+        return true;
+    }
+
+    // A card over another card covers that card, shown or pushed just before it in the same announce (it shows
+    // only once the push is done): a bolus started from the top card closes back to the card under it, still
+    // waiting for the user, rather than burying it under a new bolus screen.
+    (:test)
+    function aCardOverACardClosesBackToIt(logger as Test.Logger) as Lang.Boolean {
+        withAlert(item({}), false);
+        var a = Alerts.current(ID) as Lang.Dictionary;
+        var main = new MainView(true);
+        main.onShow();
+        // Two at once, over the glance: the second covers the first, not the glance it hasn't left yet.
+        Nav.pushAlert(a, false);
+        Nav.pushAlert(a, false);
+        var first = opened()[0] as AlertNoticeView;
+        var second = opened()[1] as AlertNoticeView;
+        Test.assert(first.under() == main);
+        Test.assert(second.under() == first);
+        main.onHide();
+        second.onShow();
+        // Shown, a card still covers the one under it; once one shows, the batch is over.
+        Test.assert(Nav.newCard(a, false).under() == second);
+        Nav.testOpened = [];
+        Test.assert(Nav.bolusFromAlert(a, NOW, second.under()));
+        Nav.testOpened = [];
+        Nav.leaveConfirm(new HoldView());
+        Support.eq(opened(), ["popped", "popped"]);
         return true;
     }
 

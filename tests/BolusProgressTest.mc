@@ -209,6 +209,29 @@ module BolusProgressTest {
         return true;
     }
 
+    // Nor over its own screen with cards stacked on it: the screen is still there under them.
+    (:test)
+    function notTwiceUnderStackedCards(logger as Test.Logger) as Lang.Boolean {
+        var id = sent();
+        var request = new HoldView();
+        request.sent = true;
+        request.asRequest = true;
+        request.onShow();
+        var a = { "id" => "pump.alert.2", "title" => "Low insulin", "severity" => "warning" } as Lang.Dictionary;
+        var lower = Nav.newCard(a, false);
+        request.onHide();
+        lower.onShow();
+        var upper = Nav.newCard(a, false);
+        Test.assert(upper.under() == lower);
+        lower.onHide();
+        upper.onShow();
+        Test.assert(outcome(id, "failed", null, NOW + 3));
+        Nav.noticeRequest(NOW + 3);
+        Support.eq(opened(), []);
+        upper.onHide();
+        return true;
+    }
+
     // A request loaded from storage ended before: neither its screen nor its line comes back.
     (:test)
     function aLoadedRequestIsPast(logger as Test.Logger) as Lang.Boolean {
