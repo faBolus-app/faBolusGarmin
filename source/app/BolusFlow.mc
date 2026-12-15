@@ -380,7 +380,8 @@ module BolusFlow {
         return null;
     }
 
-    const ONE_WAY_BLOCK = "Phone can't hear watch. Restart watch.";
+    // Two lines on the bolus button, the remedy first: measured on the venu3s, each line fits the button.
+    const ONE_WAY_BLOCK = "Restart watch: phone can't hear";
 
     // Under the request's headline while the phone can't hear the watch: the request may never reach it,
     // and restarting the watch is what brought the link back. Never that nothing was delivered: the
@@ -566,6 +567,9 @@ module BolusFlow {
     var _deliveredMU as Lang.Number? = null;
     var _text as Lang.String? = null;
     var _cancelAt as Lang.Number = 0;
+    // When the request last moved (the watch's clock), so the bolus screen says how it ended for a while
+    // after; 0 for a request loaded from storage, whose end the user may have seen long ago.
+    var _changedAt as Lang.Number = 0;
     // What the phone asked to be confirmed before this request's dose goes; empty when nothing.
     var _confirm as Lang.Array = [];
 
@@ -590,6 +594,7 @@ module BolusFlow {
         _deliveredMU = null;
         _text = null;
         _cancelAt = 0;
+        _changedAt = now;
         _confirm = [];
         _armedAt = 0;
         _armedConfirmed = [];
@@ -631,6 +636,7 @@ module BolusFlow {
         var quiet = _state.equals("sending") || (busy() && now - _heardAt > QUIET_SEC);
         if (quiet && now - _sentAt > NO_ANSWER_SEC) {
             _state = "noAnswer";
+            _changedAt = now;
             _text = "No answer from the phone. Check the pump before dosing again.";
             save();
             return true;
@@ -650,6 +656,7 @@ module BolusFlow {
         Link.answered();
         if (!canMove(_state, token)) { return false; }
         _state = token;
+        _changedAt = now;
         var requested = Wire.int(p, "requestedMU", 0, Wire.MAX_MU);
         if (requested != null) { _requestedMU = requested; }
         _deliveredMU = Wire.int(p, "deliveredMU", 0, Wire.MAX_MU);
@@ -705,6 +712,9 @@ module BolusFlow {
     // phone says it. The pump normally answers within a second or two.
     const CANCEL_SLOW_SEC = 5;
     const CANCEL_HINT = "No answer yet. To stop it now, use the pump.";
+    // The same, on the main screen's Cancel button, which has two short lines for it: what's known (the
+    // bolus isn't stopped), not "no answer", which beside "Delivering" reads as if the bolus had none.
+    const CANCEL_HINT_SHORT = "Not stopped yet. Use the pump";
     function cancelSlow(now as Lang.Number) as Lang.Boolean {
         return cancelling(now) && now - _cancelAt >= CANCEL_SLOW_SEC;
     }
@@ -773,6 +783,7 @@ module BolusFlow {
         _state = "";
         _sentAt = 0;
         _cancelAt = 0;
+        _changedAt = 0;
         _requestedMU = null;
         _deliveredMU = null;
         _text = null;
@@ -814,11 +825,89 @@ module BolusFlow {
         _heardAt = (now > sentAt) ? now : sentAt;
         _msg = msg;
         _state = state;
+        _changedAt = 0;
         _requestedMU = Wire.int(rec, "requestedMU", 0, Wire.MAX_MU);
         _deliveredMU = Wire.int(rec, "deliveredMU", 0, Wire.MAX_MU);
         _text = Wire.str(rec, "text", 256);
         var confirm = Wire.tokens(rec, "confirm", Wire.CONFIRMATIONS);
         _confirm = confirm != null ? confirm : [];
+    }
+
+    // MARK: The bolus screen
+
+    // How long the bolus screen says how a request ended, in place of the reading's age.
+    const RESULT_SEC = 60;
+
+    // The request moved within RESULT_SEC.
+    function recentlyChanged(now as Lang.Number) as Lang.Boolean {
+        return _id != null && _changedAt != 0 && now >= _changedAt && now - _changedAt < RESULT_SEC;
+    }
+
+    // The request ended in something the user has to read or answer: a refusal or failure (with its reason,
+    // and the phone's question when it asks one), or an outcome the watch can't tell. Only just now: one
+    // loaded from storage, or older than RESULT_SEC, is past. Not a refusal of a request this watch
+    // cancelled: the phone refuses one cancelled before it started ("Nothing was delivered"), which is what
+    // the user asked for.
+    function needsUser(now as Lang.Number) as Lang.Boolean {
+        if (!recentlyChanged(now) || cancelledBeforeStart()) { return false; }
+        return _state.equals("refused") || _state.equals("failed") || _state.equals("unknown")
+            || _state.equals("noAnswer");
+    }
+
+    // This watch cancelled the request and it ended undelivered (the phone says "refused" for one cancelled
+    // before it started).
+    function cancelledBeforeStart() as Lang.Boolean {
+        return _cancelAt != 0 && (_state.equals("refused") || _state.equals("failed"));
+    }
+
+    // The request and where it stands, while it needs the user, so its screen comes up once for each.
+    function attentionKey(now as Lang.Number) as Lang.String? {
+        var id = _id;
+        return (id != null && needsUser(now)) ? id + "/" + _state : null;
+    }
+
+    // The line the bolus screen shows over its button, in the reading age's place, as [text, tone], or null
+    // for none. Tone is "going", "done", "warn" or "bad". While this watch's request is going it says what the
+    // request is doing, with the dose, and for RESULT_SEC after it how it ended. A bolus going from anywhere
+    // else says so too, as the button under it is Cancel; not once its status is old, which the button says.
+    function screenLine(now as Lang.Number) as [Lang.String, Lang.String]? {
+        var id = _id;
+        if (id != null) {
+            var mu = _requestedMU;
+            var dose = (mu != null) ? " " + Display.units(mu) + " U" : "";
+            // No trailing "…": in the chip it reads as text cut off.
+            if (_state.equals("sending")) { return ["Sending" + dose, "going"]; }
+            if (_state.equals("received") || _state.equals("accepted")) { return ["Starting" + dose, "going"]; }
+            if (_state.equals("delivering")) { return ["Delivering" + dose, "going"]; }
+            if (recentlyChanged(now)) {
+                var given = _deliveredMU;
+                if (_state.equals("delivered")) {
+                    var shown = (given != null) ? given : mu;
+                    return [(shown != null) ? "Delivered " + Display.units(shown) + " U" : "Delivered", "done"];
+                }
+                if (_state.equals("stopped")) {
+                    return [(given != null) ? "Stopped · " + Display.units(given) + " U delivered" : "Stopped", "warn"];
+                }
+                if (cancelledBeforeStart()) { return ["Cancelled", "warn"]; }
+                if (confirmable(now)) { return ["Phone asks to confirm", "warn"]; }
+                if (_state.equals("unknown") || _state.equals("noAnswer")) { return [headline(now), "warn"]; }
+                return [headline(now), "bad"];
+            }
+        }
+        var active = Status.activeBolus();
+        if (active != null && !activeBolusOld(now)) {
+            var amu = Wire.int(active, "requestedMU", 0, Wire.MAX_MU);
+            return [(amu != null) ? "Delivering " + Display.units(amu) + " U" : "Bolus delivering", "going"];
+        }
+        return null;
+    }
+
+    // Said on the Cancel button in place of its label, or null: a cancel the pump hasn't answered, or a
+    // request going out while the phone can't hear the watch (the cancel won't reach it either).
+    function cancelButtonHint(now as Lang.Number) as Lang.String? {
+        if (cancelSlow(now)) { return CANCEL_HINT_SHORT; }
+        if (_state.equals("sending") && Link.sayOneWay(now)) { return ONE_WAY_BLOCK; }
+        return null;
     }
 
     // What the request screen says.

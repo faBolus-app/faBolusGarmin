@@ -70,6 +70,8 @@ module Support {
         Banner.reset();
         Nav.reset();
         Nav.resetCards();
+        // Views the bolus flow opens or closes are recorded, never put on the test runner's stack.
+        Nav.testOpened = [];
         Link.testReachable = true;
         Link.testSuppressTransmit = true;
     }
