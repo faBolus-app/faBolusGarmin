@@ -707,7 +707,9 @@ class StaleBolusDelegate extends FaDelegate {
 }
 
 // The deliberate confirm: tap 1 → 2 → 3 in order on a touch watch (a wrong tap starts over), or hold UP
-// then hold START on a button watch. Then the request's progress, from the phone.
+// then hold START on a button watch. Once the request is with the phone the screen closes and the bolus
+// screen shows its progress (Nav.leaveConfirm). It stays to say the request couldn't go out, and comes back
+// as the request screen when the request needs the user (Nav.noticeRequest).
 class HoldView extends BolusFlowView {
     private var _taps as Lang.Number = 0;
     public var armed as Lang.Boolean = false;
@@ -715,6 +717,9 @@ class HoldView extends BolusFlowView {
     private var _homeTimer as Timer.Timer?;
     // The confirm went through and a request went out; from here the screen shows the request.
     public var sent as Lang.Boolean = false;
+    // Brought back over another screen to show the request (Nav.noticeRequest), rather than opened over the
+    // entry to confirm a dose: it closes back to that screen.
+    public var asRequest as Lang.Boolean = false;
     // Another view is over this one. A press or hold that view took isn't this confirm's.
     public var covered as Lang.Boolean = false;
     // What the phone asked can't be confirmed from here (the dose it rests on moved): the screen says to start
@@ -812,6 +817,9 @@ class HoldView extends BolusFlowView {
         if (sent) { return; }
         if (BolusFlow.send(Status.now())) {
             sent = true;
+            // With the phone, the bolus screen shows it from here. Nothing went out (the phone isn't
+            // connected): this screen says so, and BACK returns to the dose.
+            if (BolusFlow.state().equals("sending")) { Nav.leaveConfirm(self); }
         } else {
             _taps = 0;
             armed = false;
@@ -840,13 +848,8 @@ class HoldView extends BolusFlowView {
     // Go on is offered: the phone asks, and the watch can still answer.
     function offersGoOn(now as Lang.Number) as Lang.Boolean { return !cantConfirm && BolusFlow.confirmable(now); }
 
-    // Back to the first screen a moment after a delivered bolus.
-    function goHome() as Void {
-        BolusFlow.forgetIfSettled();
-        Ui.popView(Ui.SLIDE_IMMEDIATE);
-        var vd = Nav.initialView();
-        Ui.switchToView(vd[0], vd[1], Ui.SLIDE_RIGHT);
-    }
+    // Back to the bolus screen a moment after a delivered bolus, which its line then shows.
+    function goHome() as Void { Nav.leaveConfirm(self); }
 
     function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
@@ -946,7 +949,7 @@ class HoldView extends BolusFlowView {
         // delivered.
         var headline = BolusFlow.headline(now);
         if (asking && cantConfirm && !state.equals("refused")) { headline = "Not delivered"; }
-        dc.drawText(cx, asking ? h * 0.20 : h * 0.30, Gfx.FONT_MEDIUM, headline, vc);
+        dc.drawText(cx, asking ? h * 0.20 : h * 0.26, Gfx.FONT_MEDIUM, headline, vc);
         var delivered = BolusFlow.deliveredMU();
         var line = BolusFlow.text();
         if (delivered != null) { line = Display.units(delivered) + " U delivered"; }
@@ -956,8 +959,9 @@ class HoldView extends BolusFlowView {
         if (BolusFlow.cancelSlow(now)) { line = BolusFlow.CANCEL_HINT; }
         if (line != null) {
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-            var y = asking ? h * 0.44 : h * 0.47;
-            var area = asking ? h * 0.36 : h * 0.20;
+            // Three lines under the headline, above the button: the phone's reason is often that long.
+            var y = asking ? h * 0.44 : h * 0.465;
+            var area = asking ? h * 0.36 : h * 0.29;
             dc.drawText(cx, y, Gfx.FONT_XTINY, Gfx.fitTextToArea(line, Gfx.FONT_XTINY, w * 0.80, area, true), vc);
         }
         if (asking && !cantConfirm) {
@@ -1046,12 +1050,13 @@ class HoldDelegate extends FaDelegate {
     }
 
     // Leaving: a settled request is forgotten; an open one is kept and still asked about. Before sending, a
-    // dose that came from the correction question goes back to it, to change the answer.
+    // dose that came from the correction question goes back to it, to change the answer; the request screen
+    // has no question under it, so it just closes.
     function back() as Lang.Boolean {
         stop();
         // Leaving the confirm: a yes to a stale reading was for this confirm only.
         BolusFlow.includeStale = false;
-        if (!_view.sent && BolusFlow.armedChoice() != null) {
+        if (!_view.sent && !_view.asRequest && BolusFlow.armedChoice() != null) {
             BolusFlow.declineCorrection = false;
             var c = new CorrectionView(Status.now());
             Ui.switchToView(c, new CorrectionDelegate(c), Ui.SLIDE_RIGHT);

@@ -310,6 +310,22 @@ module MissedMealTest {
         return true;
     }
 
+    // Over the request screen the watch brought back, the card closes and the entry takes the request
+    // screen's place: that request has ended, and Bolus means a new one.
+    (:test)
+    function aCardOverTheRequestScreenOpensANewEntry(logger as Test.Logger) as Lang.Boolean {
+        withAlert(item({}), false);
+        var request = new HoldView();
+        request.sent = true;
+        request.asRequest = true;
+        Test.assert(Nav.bolusFromAlert(Alerts.current(ID) as Lang.Dictionary, NOW, request));
+        var o = opened();
+        Support.eq(o.size(), 2);
+        Support.eq(o[0] as Lang.Object, "closed");
+        Test.assert((o[1] as Lang.Object) instanceof BolusEntryView);
+        return true;
+    }
+
     // The card learns what it covers from the bolus screens themselves, when it's pushed: one pushed while
     // the entry shows covers it, and Bolus on it goes back there with what was dialed. One from the Alerts
     // screen, or pushed once the entry is gone, covers nothing.

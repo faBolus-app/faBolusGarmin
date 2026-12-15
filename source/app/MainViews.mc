@@ -34,10 +34,14 @@ class MainView extends FaView {
 
         Screens.drawGlucose(dc, cx, h * 0.31, Gfx.FONT_NUMBER_HOT, now);
         // The unit is part of the reading, so it sits close under the number, dim; the reading's age is a
-        // status, so it gets a chip of its own, orange once the reading is stale.
+        // status, so it gets a chip of its own, orange once the reading is stale. Over the bolus button, a
+        // bolus going (or one that just ended) takes that chip, as it's what the button is about, and the
+        // reading's age moves above the number: it's never hidden while the reading shows.
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 0.475, Gfx.FONT_XTINY, Display.glucoseUnit(Prefs.glucoseUnit()), vc);
-        if (!Glucose.isHidden(now)) { Screens.drawAgeChip(dc, cx, h * 0.595, now); }
+        var line = _showBolus ? BolusFlow.screenLine(now) : null;
+        if (line != null) { Screens.drawBolusLine(dc, cx, h * 0.595, line); }
+        if (!Glucose.isHidden(now)) { Screens.drawAgeChip(dc, cx, line != null ? h * 0.135 : h * 0.595, now); }
         if (_showBolus) {
             Screens.drawBolusButton(dc, buttonRect(w, h), now, Gfx.FONT_SMALL);
         } else {
@@ -86,9 +90,15 @@ class BolusOnlyView extends FaView {
     }
 
     function draw(dc as Gfx.Dc) as Void {
+        var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
         dc.clear();
-        Screens.drawBolusButton(dc, buttonRect(dc.getWidth(), dc.getHeight()), Status.now(), Gfx.FONT_MEDIUM);
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        // A bolus going, or one that just ended, says so above the button, as the main screen does.
+        var line = BolusFlow.screenLine(now);
+        if (line != null) { Screens.drawBolusLine(dc, w / 2, h * 0.29, line); }
+        Screens.drawBolusButton(dc, buttonRect(w, h), now, Gfx.FONT_MEDIUM);
     }
 }
 
@@ -133,12 +143,30 @@ module Screens {
         var text = Glucose.ageText(now);
         if (text.length() == 0) { return; }
         var stale = Glucose.stale(now);
+        drawChip(dc, cx, cy, text, stale ? Gfx.COLOR_ORANGE : Gfx.COLOR_LT_GRAY, stale ? 0x3A2200 : 0x262626);
+    }
+
+    // The bolus line (BolusFlow.screenLine) in the same chip, coloured by its tone.
+    function drawBolusLine(dc as Gfx.Dc, cx as Lang.Numeric, cy as Lang.Numeric, line as [Lang.String, Lang.String])
+        as Void {
+        drawChip(dc, cx, cy, line[0], toneColor(line[1]), 0x262626);
+    }
+
+    function toneColor(tone as Lang.String) as Gfx.ColorType {
+        if (tone.equals("done")) { return Gfx.COLOR_GREEN; }
+        if (tone.equals("warn")) { return Gfx.COLOR_YELLOW; }
+        if (tone.equals("bad")) { return Gfx.COLOR_RED; }
+        return 0x8AB4FF;
+    }
+
+    function drawChip(dc as Gfx.Dc, cx as Lang.Numeric, cy as Lang.Numeric, text as Lang.String,
+                      color as Gfx.ColorType, fill as Gfx.ColorType) as Void {
         var tw = dc.getTextWidthInPixels(text, Gfx.FONT_XTINY);
         var th = dc.getFontHeight(Gfx.FONT_XTINY);
         var pad = th / 2;
-        dc.setColor(stale ? 0x3A2200 : 0x262626, Gfx.COLOR_TRANSPARENT);
+        dc.setColor(fill, Gfx.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(cx - tw / 2 - pad, cy - th / 2 - 1, tw + pad * 2, th + 2, (th + 2) / 2);
-        dc.setColor(stale ? Gfx.COLOR_ORANGE : Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
+        dc.setColor(color, Gfx.COLOR_TRANSPARENT);
         dc.drawText(cx, cy, Gfx.FONT_XTINY, text, Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -157,8 +185,9 @@ module Screens {
             fill = Gfx.COLOR_RED;
             labelColor = Gfx.COLOR_WHITE;
             label = BolusFlow.cancelling(now) ? "Cancelling" : "Cancel";
+            why = BolusFlow.cancelButtonHint(now);
             // Shown by an old status, with the phone silent since: it may have ended. Cancel still tries.
-            if (BolusFlow.activeBolusOld(now)) { why = "Cancel · bolus status old"; }
+            if (why == null && BolusFlow.activeBolusOld(now)) { why = "Cancel · bolus status old"; }
         } else if (Prefs.readOnly()) {
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_XTINY, "Read-only", vc);

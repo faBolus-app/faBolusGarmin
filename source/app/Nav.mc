@@ -91,7 +91,11 @@ module Nav {
     }
 
     // For tests: as at launch.
-    function reset() as Void { _askedAt = 0; }
+    function reset() as Void {
+        _askedAt = 0;
+        _entryOverBolusScreen = true;
+        _requestShownFor = null;
+    }
 
     // The bolus button. With a bolus to cancel it cancels; otherwise it opens entry when a bolus may start.
     function pressBolus() as Void { pressBolusAt(Status.now()); }
@@ -123,7 +127,8 @@ module Nav {
     // sending nothing, when a bolus can't start now; the card stays, and BolusFlow.startBlock says why.
     //
     // A card that came up over a bolus being entered (`under`) closes back to it as it is, so what the user
-    // dialed is never lost: the pre-fill goes in only when that entry is still empty.
+    // dialed is never lost: the pre-fill goes in only when that entry is still empty. One over the request
+    // screen closes, and the entry takes the request screen's place: the request it showed has ended.
     function bolusFromAlert(a as Lang.Dictionary, now as Lang.Number, under as Ui.View?) as Lang.Boolean {
         if (!BolusFlow.canStart(now)) { return false; }
         Alerts.act(Alerts.idOf(a), "bolus", now);
@@ -134,15 +139,20 @@ module Nav {
             closeCard();
             return true;
         }
+        if (isRequestScreen(under)) { closeCard(); }
         openEntry(now, a, true);
         return true;
     }
 
     // A screen of a bolus not yet sent: the entry, the first-bolus intro before it, or a question or confirm
-    // after it.
+    // after it. Not the request screen (noticeRequest), which shows a request already sent.
     function inBolusFlow(v as Ui.View?) as Lang.Boolean {
         return v instanceof BolusEntryView || v instanceof BolusIntroView || v instanceof CorrectionView
-            || v instanceof StaleBolusView || v instanceof HoldView;
+            || v instanceof StaleBolusView || (v instanceof HoldView && !(v as HoldView).asRequest);
+    }
+
+    function isRequestScreen(v as Ui.View?) as Lang.Boolean {
+        return v instanceof HoldView && (v as HoldView).asRequest;
     }
 
     function fillFrom(a as Lang.Dictionary) as Void {
@@ -170,6 +180,7 @@ module Nav {
     // A fresh entry, started from `prefillFrom`'s pre-fill when it has one; `replace` takes the place of the
     // view on top (an alert's card) rather than going over it.
     function openEntry(now as Lang.Number, prefillFrom as Lang.Dictionary?, replace as Lang.Boolean) as Void {
+        _entryOverBolusScreen = !replace;
         BolusFlow.forgetIfSettled();
         BolusFlow.reset();
         if (prefillFrom != null) { fillFrom(prefillFrom); }
@@ -216,6 +227,79 @@ module Nav {
     function continueToEntry() as Void {
         var v = new BolusEntryView();
         Ui.switchToView(v, new BolusEntryDelegate(v), Ui.SLIDE_LEFT);
+    }
+
+    // The entry went over a screen with the bolus button (its own press), not in an alert card's place.
+    var _entryOverBolusScreen as Lang.Boolean = true;
+
+    // Once the request is with the phone, its progress shows on the bolus screen, on the line under the
+    // reading and on the button (Cancel until it ends), rather than on a screen of its own: the confirm and
+    // the entry under it close. An entry that took an alert card's place closes to the bolus screen, as the
+    // screen under the card may have none. The request screen brought back over another screen
+    // (noticeRequest) closes back to it.
+    function leaveConfirm(v as HoldView) as Void {
+        if (v.asRequest) {
+            popTop(Ui.SLIDE_RIGHT);
+            return;
+        }
+        popTop(Ui.SLIDE_IMMEDIATE);
+        if (_entryOverBolusScreen) {
+            popTop(Ui.SLIDE_RIGHT);
+            return;
+        }
+        var vd = viewFor(bolusScreenId());
+        var opened = testOpened;
+        if (opened != null) {
+            opened.add(vd[0]);
+        } else {
+            Ui.switchToView(vd[0], vd[1], Ui.SLIDE_RIGHT);
+        }
+    }
+
+    function popTop(transition as Ui.SlideType) as Void {
+        var opened = testOpened;
+        if (opened != null) {
+            opened.add("popped");
+        } else {
+            Ui.popView(transition);
+        }
+    }
+
+    // The screen with the bolus button: the first screen when it has one, else the first in the order that
+    // does, else the glance.
+    function bolusScreenId() as Lang.String {
+        var first = Prefs.defaultScreen();
+        if (first.equals("glance") || first.equals("bolusonly")) { return first; }
+        var order = Prefs.screenOrder();
+        for (var i = 0; i < order.size(); i += 1) {
+            var o = order[i];
+            if (o instanceof Lang.String && (o.equals("glance") || o.equals("bolusonly"))) { return o; }
+        }
+        return "glance";
+    }
+
+    // The request (and its state) whose screen was last brought back, or found already showing.
+    var _requestShownFor as Lang.String? = null;
+
+    // The request ended in something the user has to read or answer (BolusFlow.needsUser): its screen comes
+    // back over whatever shows, with a buzz, once for each state it reaches, as the user is no longer looking
+    // at it. Not over a bolus being entered or confirmed (a newer one), nor when its screen is already up
+    // (it shows the new state itself), even under an alert card: the bolus screen's line says how it ended.
+    // From the app's tick and each message, while the app is in front.
+    function noticeRequest(now as Lang.Number) as Void {
+        var key = BolusFlow.attentionKey(now);
+        if (key == null || key.equals(_requestShownFor)) { return; }
+        _requestShownFor = key;
+        var shown = flowView();
+        if (inBolusFlow(shown) || isRequestScreen(shown)) { return; }
+        var card = cardView();
+        var under = (card != null) ? card.under() : null;
+        if (inBolusFlow(under) || isRequestScreen(under)) { return; }
+        var v = new HoldView();
+        v.sent = true;
+        v.asRequest = true;
+        open(v, new HoldDelegate(v), false);
+        if (testOpened == null && Alerts.vibrationAllowed()) { Alerts.buzz(false); }
     }
 
     // The 1 → 2 → 3 confirm (touch) or the two-button hold.

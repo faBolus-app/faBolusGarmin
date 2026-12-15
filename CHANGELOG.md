@@ -34,7 +34,7 @@ wrong tree.
   once left until the watch was restarted. Four asks the phone always answers (a bolus request and its
   resends, or a poll asking for the chart) going unanswered, while the phone's statuses keep coming 45 s
   and more after the first, means the phone can't hear the watch. With bolusing on, the bolus button then
-  says "Phone can't hear watch. Restart watch.", and a request on its way says to restart the watch (and,
+  says "Restart watch: phone can't hear", and a request on its way says to restart the watch (and,
   once there's no answer, to check the pump). Any answer from the phone clears it. A poll keeps asking for
   the chart until it arrives, so a lost one is asked again. The phone's Settings → Watch → Say when the
   phone can't hear the watch, off, mutes the notice and the hold (the config's `bolus.muteOneWayNotice`;
@@ -42,6 +42,17 @@ wrong tree.
 
 ### Changed
 
+- Once a bolus request reaches the phone, the watch goes back to the bolus screen rather than staying on
+  the confirm. The chip over the bolus button, where the reading's age was, says what the request is
+  doing, with the dose ("Sending 2.00 U", "Starting 2.00 U", "Delivering 2.00 U"), and the reading's age
+  moves above the number meanwhile. The button is Cancel until the bolus ends. Then the button is Bolus
+  again, and the chip says how it ended ("Delivered 2.00 U", "Stopped · 0.40 U delivered") for a minute
+  before the reading's age comes back to it. The bolus-only screen shows the same line above its button,
+  and a bolus started on the phone shows there too. A refusal, a failure, the phone's request to confirm,
+  no answer, or an unknown outcome brings the request's screen back with a buzz, with its reason (now up
+  to three lines) and Go on. A request cancelled before it started just says "Cancelled". The Cancel button says "Not stopped yet. Use the pump" when a cancel has had
+  no answer for 5 seconds, and "Restart watch: phone can't hear" (shortened so it fits the button) when
+  the phone can't hear the watch. A request that couldn't go out stays on the confirm, as before.
 - The glucose chart draws a reading above its ceiling or below its floor at that edge as a ring, not a dot,
   so it can't pass for a reading at the edge. The phone's plots do the same.
 

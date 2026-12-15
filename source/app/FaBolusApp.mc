@@ -158,6 +158,8 @@ module Controller {
         // A card whose alert cleared closes once nobody is pressing it; the tick checks again each second, so
         // one pressed a moment ago, or one surfacing from under another, closes soon after.
         if (_foreground && Nav.closeClearedAlert(views(), System.getTimer())) { changed = true; }
+        // A request that went to no answer brings its screen back.
+        if (_foreground) { Nav.noticeRequest(now); }
         if (changed || ended || now % 5 == 0) { Ui.requestUpdate(); }
     }
 
@@ -212,6 +214,8 @@ module Controller {
             }
             announce();
         }
+        // A refusal, a question or an unknown outcome brings the request's screen back at once.
+        if (kind == Wire.OUTCOME && _foreground) { Nav.noticeRequest(now); }
         Ui.requestUpdate();
     }
 

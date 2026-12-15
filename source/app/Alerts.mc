@@ -243,12 +243,17 @@ module Alerts {
         return (v instanceof Lang.Array) ? v as Lang.Array : [];
     }
 
-    // Whether any of `alerts` should vibrate: the phone's intent, and the watch's own settings.
-    function shouldVibrate(alerts as Lang.Array) as Lang.Boolean {
+    // The watch's own settings let the app vibrate: vibration on, and Do Not Disturb off.
+    function vibrationAllowed() as Lang.Boolean {
         var s = System.getDeviceSettings();
         var dnd = (s has :doNotDisturb) ? s.doNotDisturb : false;
         var vibrateOn = (s has :vibrateOn) ? s.vibrateOn : true;
-        if (dnd || !vibrateOn) { return false; }
+        return !dnd && vibrateOn;
+    }
+
+    // Whether any of `alerts` should vibrate: the phone's intent, and the watch's own settings.
+    function shouldVibrate(alerts as Lang.Array) as Lang.Boolean {
+        if (!vibrationAllowed()) { return false; }
         for (var i = 0; i < alerts.size(); i += 1) {
             var a = alerts[i];
             if (a instanceof Lang.Dictionary && "alert".equals(Wire.str(a, "intent", 16))) { return true; }
@@ -258,12 +263,17 @@ module Alerts {
 
     // A critical alert's pattern is longer and stronger than a warning's.
     function vibrate(alerts as Lang.Array) as Void {
-        if (!(Attention has :vibrate)) { return; }
         var critical = false;
         for (var i = 0; i < alerts.size(); i += 1) {
             var a = alerts[i];
             if (a instanceof Lang.Dictionary && "critical".equals(Wire.str(a, "severity", 16))) { critical = true; }
         }
+        buzz(critical);
+    }
+
+    // The critical pattern, or the warning one.
+    function buzz(critical as Lang.Boolean) as Void {
+        if (!(Attention has :vibrate)) { return; }
         var pattern = critical
             ? [new Attention.VibeProfile(100, 400), new Attention.VibeProfile(0, 150), new Attention.VibeProfile(100, 400),
                new Attention.VibeProfile(0, 150), new Attention.VibeProfile(100, 400)]
