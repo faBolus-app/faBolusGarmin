@@ -93,9 +93,10 @@ module Nav {
     // For tests: as at launch.
     function reset() as Void {
         _askedAt = 0;
-        _entryOverBolusScreen = true;
+        _entryClosesBack = true;
         _requestShownFor = null;
         _bolusScreenShown = null;
+        _cardPushed = null;
     }
 
     // The bolus button. With a bolus to cancel it cancels; otherwise it opens entry when a bolus may start.
@@ -143,8 +144,9 @@ module Nav {
         if (isRequestScreen(under)) { closeCard(); }
         openEntry(now, a, true);
         // Right over the screen with the bolus button, the entry closes back to it once the request is sent,
-        // rather than putting a second one over it.
-        if (isBolusScreen(under)) { _entryOverBolusScreen = true; }
+        // rather than putting a second one over it; over another card, back to that card, which is still
+        // waiting for the user and would otherwise be buried under a new bolus screen.
+        if (isBolusScreen(under) || under instanceof AlertNoticeView) { _entryClosesBack = true; }
         return true;
     }
 
@@ -184,7 +186,7 @@ module Nav {
     // A fresh entry, started from `prefillFrom`'s pre-fill when it has one; `replace` takes the place of the
     // view on top (an alert's card) rather than going over it.
     function openEntry(now as Lang.Number, prefillFrom as Lang.Dictionary?, replace as Lang.Boolean) as Void {
-        _entryOverBolusScreen = !replace;
+        _entryClosesBack = !replace;
         BolusFlow.forgetIfSettled();
         BolusFlow.reset();
         if (prefillFrom != null) { fillFrom(prefillFrom); }
@@ -233,14 +235,14 @@ module Nav {
         Ui.switchToView(v, new BolusEntryDelegate(v), Ui.SLIDE_LEFT);
     }
 
-    // The entry went over a screen with the bolus button: its own press, or an alert card's Bolus with that
-    // screen right under the card.
-    var _entryOverBolusScreen as Lang.Boolean = true;
+    // Once sent, the entry closes back to what's under it: the screen with the bolus button (its own press,
+    // or an alert card's Bolus with that screen right under the card), or another alert card.
+    var _entryClosesBack as Lang.Boolean = true;
 
     // Once the request is with the phone, its progress shows on the bolus screen, on the line under the
     // reading and on the button (Cancel until it ends), rather than on a screen of its own: the confirm and
-    // the entry under it close. An entry that took the place of an alert card over another screen closes to
-    // the bolus screen, as that screen has none. The request screen brought back over another screen
+    // the entry under it close. An entry that took the place of an alert card over a screen without the
+    // bolus button closes to the bolus screen. The request screen brought back over another screen
     // (noticeRequest) closes back to it.
     function leaveConfirm(v as HoldView) as Void {
         if (v.asRequest) {
@@ -248,7 +250,7 @@ module Nav {
             return;
         }
         popTop(Ui.SLIDE_IMMEDIATE);
-        if (_entryOverBolusScreen) {
+        if (_entryClosesBack) {
             popTop(Ui.SLIDE_RIGHT);
             return;
         }
@@ -299,6 +301,9 @@ module Nav {
         if (inBolusFlow(shown) || isRequestScreen(shown)) { return; }
         var card = cardView();
         var under = (card != null) ? card.under() : null;
+        // Through a stack of cards, each covering the one before, to what the first came up over. Bounded:
+        // a card only ever covers an older one.
+        for (var i = 0; i < 8 && under instanceof AlertNoticeView; i += 1) { under = (under as AlertNoticeView).under(); }
         if (inBolusFlow(under) || isRequestScreen(under)) { return; }
         var v = new HoldView();
         v.sent = true;
@@ -317,23 +322,41 @@ module Nav {
     // An alert's card, new or tapped in the list.
     function pushAlert(a as Lang.Dictionary, fromList as Lang.Boolean) as Void {
         var v = newCard(a, fromList);
-        Ui.pushView(v, new AlertCardDelegate(v), Ui.SLIDE_UP);
+        var opened = testOpened;
+        if (opened != null) {
+            opened.add(v);
+        } else {
+            Ui.pushView(v, new AlertCardDelegate(v), Ui.SLIDE_UP);
+        }
+        _cardPushed = v.weak();
     }
 
-    // The card, with the bolus screen it comes up over, if any: a bolus being entered, or the screen with the
-    // bolus button. One from the Alerts screen covers none. A card over another card covers the bolus being
-    // entered that one covers, so it's still the one Bolus goes back to; not the screen with the button,
-    // which isn't under it (the other card is).
+    // The card pushed last, until a card shows: several pushed at once (Controller.announce) show only once
+    // the push is done, the top one first, so until then the one pushed before is what a new one covers.
+    var _cardPushed as Lang.WeakReference? = null;
+
+    function cardPushed() as AlertNoticeView? {
+        var w = _cardPushed;
+        if (w == null || !w.stillAlive()) { return null; }
+        var v = w.get();
+        return (v instanceof AlertNoticeView) ? v : null;
+    }
+
+    // The card, with what it comes up over that matters to its Bolus: a bolus being entered, the screen with
+    // the bolus button, or another card. One from the Alerts screen covers none. A card over another card
+    // covers the bolus being entered that one covers, so it's still the one Bolus goes back to; otherwise it
+    // covers that card, the one pushed just before it when they come up together.
     function newCard(a as Lang.Dictionary, fromList as Lang.Boolean) as AlertNoticeView {
         var v = new AlertNoticeView(a, fromList);
         if (!fromList) {
             var covered = flowView();
             var card = cardView();
+            if (card == null) { card = cardPushed(); }
             if (covered == null && card != null) {
                 var u = card.under();
-                if (inBolusFlow(u)) { covered = u; }
+                covered = inBolusFlow(u) ? u : card;
             }
-            if (covered == null && card == null) { covered = bolusScreenView(); }
+            if (covered == null) { covered = bolusScreenView(); }
             v.covers(covered);
         }
         return v;
@@ -364,7 +387,10 @@ module Nav {
     // onHide), held weakly.
     var _cardShown as Lang.WeakReference? = null;
 
-    function cardShown(v as AlertNoticeView) as Void { _cardShown = v.weak(); }
+    function cardShown(v as AlertNoticeView) as Void {
+        _cardShown = v.weak();
+        _cardPushed = null;
+    }
 
     function cardHidden(v as AlertNoticeView) as Void {
         if (cardView() == v) { _cardShown = null; }
