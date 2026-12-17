@@ -351,9 +351,14 @@ module ContractTest {
     (:test)
     function watchMessagesAreTheFixtures(logger as Test.Logger) as Lang.Boolean {
         var revision = Wire.text(Support.payloadOf(Rez.JsonData.fixture_config), "revision", "?");
-        Test.assert(Support.same(Wire.poll(revision, "1793534390-7-118220", true, false),
+        Test.assert(Support.same(Wire.poll(revision, "1793534390-7-118220", true, false, false),
                                  Support.fixture(Rez.JsonData.fixture_poll)));
-        Test.assert(Support.same(Wire.poll(null, null, false, true), Support.fixture(Rez.JsonData.fixture_poll_empty)));
+        Test.assert(Support.same(Wire.poll(null, null, false, true, false),
+                                 Support.fixture(Rez.JsonData.fixture_poll_empty)));
+        Test.assert(Support.same(Wire.poll(revision, null, false, false, true),
+                                 Support.fixture(Rez.JsonData.fixture_poll_user_acted)));
+        Test.assert(Support.same(Wire.alertAction("1793534395-r7-119300", "pumpalert-malfunction-9", "acknowledge"),
+                                 Support.fixture(Rez.JsonData.fixture_alertAction_acknowledge)));
         Test.assert(Support.same(Wire.bolusUnits("1793534390-7-118220", NOW - 10, 4000, []),
                                  Support.fixture(Rez.JsonData.fixture_bolus_units)));
         Test.assert(Support.same(Wire.bolusCarbs("1793534390-9-118999", NOW - 10, 45, 6000, 142, false, [], false),

@@ -154,13 +154,16 @@ module Wire {
     }
 
     // Asks for a status. Names the config revision the watch holds (absent when it has none) and the bolus
-    // request it is waiting on, so the phone resends what a lost message carried.
+    // request it is waiting on, so the phone resends what a lost message carried. `userActed`: the user opened
+    // the app, tapped it or pressed a button since the last poll, which the phone counts as an interaction with
+    // a pump that tracks one; absent when not, so staying open or refreshing never says it.
     (:background)
     function poll(revision as Lang.String?, awaiting as Lang.String?, history as Lang.Boolean,
-                  freshGlucose as Lang.Boolean) as Lang.Dictionary {
+                  freshGlucose as Lang.Boolean, userActed as Lang.Boolean) as Lang.Dictionary {
         var body = { "history" => history, "freshGlucose" => freshGlucose, "appVersion" => AppVersion.NAME };
         if (revision != null) { body["configRevision"] = revision; }
         if (awaiting != null) { body["awaiting"] = awaiting; }
+        if (userActed) { body["userActed"] = true; }
         return { "version" => VERSION, "kind" => "poll", "payload" => body };
     }
 
@@ -232,13 +235,13 @@ module Wire {
         return envelope("dismiss", { "requestId" => requestId, "alertId" => alertId });
     }
 
-    // What a remote may offer on an alert, and answers with an alertAction. Neither doses: Bolus opens the
-    // watch's own bolus entry.
+    // What a remote may offer on an alert, and answers with an alertAction. None doses: Bolus opens the
+    // watch's own bolus entry, and Acknowledge stops an alert's repeat and alarm on the phone.
     (:background)
-    const ALERT_ACTIONS = ["bolus", "dismiss"];
+    const ALERT_ACTIONS = ["bolus", "dismiss", "acknowledge"];
 
-    // The user's answer to an alert's action. The phone sends no reply: it withdraws the alert, and the next
-    // status no longer lists it.
+    // The user's answer to an alert's action. The phone sends no reply: after Bolus or Dismiss it withdraws
+    // the alert, and the next status no longer lists it; after Acknowledge the next status no longer offers it.
     function alertAction(requestId as Lang.String, alertId as Lang.String, action as Lang.String) as Lang.Dictionary {
         return envelope("alertAction", { "requestId" => requestId, "alertId" => alertId, "action" => action });
     }

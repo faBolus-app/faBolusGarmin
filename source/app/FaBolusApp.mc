@@ -80,6 +80,8 @@ module Controller {
         registerBackground();
         BgComplication.publish(Status.now());
         Link.wantHistory();
+        // Opening the app is a deliberate action: the first poll says so.
+        Link.userActed();
         tick();
         var t = new Timer.Timer();
         t.start(new Lang.Method(Controller, :tick), 1000, true);

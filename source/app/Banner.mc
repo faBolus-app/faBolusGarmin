@@ -278,15 +278,32 @@ class FaView extends Ui.View {
 class FaDelegate extends Ui.BehaviorDelegate {
     function initialize() { BehaviorDelegate.initialize(); }
 
+    // Every tap, swipe and button press is the user acting on purpose, which the next poll tells the phone.
     function onTap(evt as Ui.ClickEvent) as Lang.Boolean {
+        Link.userActed();
         var c = evt.getCoordinates();
         return Banner.takesTap(c[0], c[1]) ? true : tap(evt);
     }
-    function onSelect() as Lang.Boolean { return Banner.takesPress() ? true : select(); }
-    function onBack() as Lang.Boolean { return Banner.takesPress() ? true : back(); }
-    function onMenu() as Lang.Boolean { return Banner.takesPress() ? true : menu(); }
-    function onNextPage() as Lang.Boolean { return Banner.takesPress() ? true : nextPage(); }
-    function onPreviousPage() as Lang.Boolean { return Banner.takesPress() ? true : previousPage(); }
+    function onSelect() as Lang.Boolean {
+        Link.userActed();
+        return Banner.takesPress() ? true : select();
+    }
+    function onBack() as Lang.Boolean {
+        Link.userActed();
+        return Banner.takesPress() ? true : back();
+    }
+    function onMenu() as Lang.Boolean {
+        Link.userActed();
+        return Banner.takesPress() ? true : menu();
+    }
+    function onNextPage() as Lang.Boolean {
+        Link.userActed();
+        return Banner.takesPress() ? true : nextPage();
+    }
+    function onPreviousPage() as Lang.Boolean {
+        Link.userActed();
+        return Banner.takesPress() ? true : previousPage();
+    }
 
     // False lets the system do what it does by default, as BehaviorDelegate's own handlers do.
     function tap(evt as Ui.ClickEvent) as Lang.Boolean { return false; }

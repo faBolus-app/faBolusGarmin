@@ -386,8 +386,8 @@ module Alerts {
     // on the phone, and answering either way clears it on both: the phone withdraws it, and the next status
     // no longer lists it. Neither doses.
 
-    // The latest Dismiss sent, whose transmit error is shown; a Bolus needs none, as the bolus it opens
-    // clears the alert too. Apart from _dismissId, which is a clear on the pump.
+    // The latest Dismiss or Acknowledge sent, whose transmit error is shown; a Bolus needs none, as the bolus it
+    // opens clears the alert too. Apart from _dismissId, which is a clear on the pump.
     var _actionDismissId as Lang.String? = null;
 
     // What `a` offers, in the order the watch lays them out; none for an alert that offers nothing.
@@ -407,11 +407,12 @@ module Alerts {
         var id = Link.newRoutineId(now);
         var sent = Link.transmit(Wire.alertAction(id, alertId, action),
                                  new SendListener(new Lang.Method(Alerts, :actionDismissFailed), id), now);
-        if (action.equals("dismiss")) { _actionDismissId = sent ? id : null; }
+        if (!action.equals("bolus")) { _actionDismissId = sent ? id : null; }
         return sent;
     }
 
-    // A Dismiss that didn't reach the phone leaves the alert listed, so the Alerts screen says to try again.
+    // A Dismiss or an Acknowledge that didn't reach the phone leaves the alert as it was, so the Alerts screen
+    // says to try again.
     function actionDismissFailed(id as Lang.String) as Void {
         var mine = _actionDismissId;
         if (mine == null || !mine.equals(id)) { return; }

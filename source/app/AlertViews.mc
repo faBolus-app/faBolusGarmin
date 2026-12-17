@@ -80,11 +80,15 @@ class AlertsListDelegate extends FaDelegate {
 }
 
 // An alert's card: what it is, in its severity's colour, and what it says. One the pump lets a remote clear
-// has a "Clear on pump" button, the one dismiss path; any other press closes the card. The alert stays
+// has a "Clear on pump" button, the one dismiss path: a tap beside it does nothing, and BACK or a swipe closes
+// the card without clearing. A card with no button closes on a tap. The alert stays
 // listed until the pump confirms it cleared. Once the phone's status no longer lists it (cleared on the pump
 // or the phone), the card says "Cleared" and closes itself (`Nav.closeClearedAlert`). The missed-meal alert
 // offers Bolus and Dismiss instead of Clear: a Bolus button, and a swipe or BACK dismisses it. A tap beside the
-// button does nothing there, so the one tap that acts is the button's.
+// button does nothing there, so the one tap that acts is the button's. An alert repeating on the phone until
+// acknowledged must be answered: its card closes only by its button, Clear on pump where the watch may clear it,
+// else Acknowledge, which stops the phone's repeat and alarm (the alert stays listed while it holds). Nothing
+// else closes it, short of the alert clearing; the button always does, even with the phone out of reach.
 class AlertNoticeView extends FaView {
     private var _alert as Lang.Dictionary;
     // Opened from the Alerts screen, which it closes back to, rather than come up over another screen.
@@ -149,10 +153,12 @@ class AlertNoticeView extends FaView {
     }
 
     // What the latest status says, not the card's copy: an alert that went, or that a remote may no longer
-    // clear, offers no Clear. One with actions offers those instead.
+    // clear, offers no Clear. One offering Bolus or Dismiss offers those instead.
     function clearable() as Lang.Boolean {
         var now = Alerts.current(Alerts.idOf(_alert));
-        return now != null && Alerts.dismissable(now) && Alerts.actions(now).size() == 0;
+        if (now == null || !Alerts.dismissable(now)) { return false; }
+        var acts = Alerts.actions(now);
+        return !Wire.contains(acts, "bolus") && !Wire.contains(acts, "dismiss");
     }
 
     // What the alert offers by the latest status: none once the phone has withdrawn it (answered on the
@@ -164,17 +170,44 @@ class AlertNoticeView extends FaView {
 
     function offersBolus() as Lang.Boolean { return Wire.contains(actions(), "bolus"); }
 
+    // It repeats on the phone until acknowledged: the card closes only by its button.
+    function mustAct() as Lang.Boolean { return Wire.contains(actions(), "acknowledge"); }
+
+    // The Acknowledge button, for one that must be answered and can't be cleared from here.
+    function offersAcknowledge() as Lang.Boolean { return mustAct() && !clearable(); }
+
     // A swipe or BACK dismisses the alert when it offers Dismiss, here and on the phone. One the phone has
     // already withdrawn closes without sending anything.
     function swipeDismisses() as Lang.Boolean { return Wire.contains(actions(), "dismiss"); }
 
-    // Taller than Clear, with the text above it starting higher to make room.
-    static function bolusRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
+    // Every card's one button, Bolus, Clear on pump or Acknowledge, is this size: a large target, with the text
+    // above it starting higher to make room.
+    static function buttonRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
         return [w * 0.20, h * 0.62, w * 0.60, h * 0.18];
     }
 
-    static function clearRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
-        return [w * 0.20, h * 0.68, w * 0.60, h * 0.13];
+    static function bolusRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> { return buttonRect(w, h); }
+
+    static function clearRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> { return buttonRect(w, h); }
+
+    // A button with its label in the largest font that fits inside it, measured in the watch's own fonts: "Bolus"
+    // in the large one, a longer label a size or two down.
+    function drawButton(dc as Gfx.Dc, touchLabel as Lang.String, keyLabel as Lang.String) as Void {
+        var w = dc.getWidth();
+        var r = buttonRect(w, dc.getHeight());
+        dc.setColor(0x333333, Gfx.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+        var label = Nav.isTouch() ? touchLabel : keyLabel;
+        var fonts = [Gfx.FONT_SMALL, Gfx.FONT_TINY, Gfx.FONT_XTINY] as Lang.Array<Gfx.FontDefinition>;
+        var font = Gfx.FONT_XTINY as Gfx.FontDefinition;
+        for (var i = 0; i < fonts.size(); i += 1) {
+            if (dc.getTextWidthInPixels(label, fonts[i]) <= r[2] - w * 0.06) {
+                font = fonts[i];
+                break;
+            }
+        }
+        dc.drawText(w / 2, r[1] + r[3] / 2, font, label, Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
     }
 
     function draw(dc as Gfx.Dc) as Void {
@@ -188,6 +221,8 @@ class AlertNoticeView extends FaView {
         var clear = clearable();
         var gone = cleared();
         var bolus = offersBolus();
+        var ack = offersAcknowledge();
+        var mustAct = mustAct();
         var dismisses = swipeDismisses();
         var critical = Wire.text(_alert, "severity", "").equals("critical");
         // A cleared card keeps its title, greyed, so the user sees which alert went.
@@ -199,33 +234,26 @@ class AlertNoticeView extends FaView {
                                        true);
         var title = (fitted != null) ? fitted : Wire.text(_alert, "title", "Alert");
         var titleH = (title.find("\n") != null) ? lineH * 2 : lineH;
-        var titleTop = bolus ? h * 0.12 : h * 0.16;
+        var button = bolus || clear || ack;
+        var titleTop = button ? h * 0.12 : h * 0.16;
         dc.drawText(cx, titleTop + titleH / 2, Gfx.FONT_SMALL, title, vc);
         var body = gone ? "Cleared" : Wire.text(_alert, "body", "");
         if (body.length() > 0) {
             dc.setColor(gone ? Gfx.COLOR_GREEN : Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
             var bodyTop = titleTop + titleH + h * 0.02;
-            var bodyH = (bolus ? h * 0.60 : clear ? h * 0.66 : h * 0.80) - bodyTop;
+            var bodyH = (button ? h * 0.60 : h * 0.80) - bodyTop;
             dc.drawText(cx, bodyTop + bodyH / 2, Gfx.FONT_XTINY,
                         Gfx.fitTextToArea(body, Gfx.FONT_XTINY, w * 0.80, bodyH, true), vc);
         }
-        if (clear) {
-            var r = clearRect(w, h);
-            dc.setColor(0x333333, Gfx.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
-            dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_XTINY, touch ? "Clear on pump" : "START: clear on pump", vc);
-        }
-        if (bolus) {
-            var r = bolusRect(w, h);
-            dc.setColor(0x333333, Gfx.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
-            dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_SMALL, touch ? "Bolus" : "START: bolus", vc);
-        }
+        if (clear) { drawButton(dc, "Clear on pump", "START: clear on pump"); }
+        if (ack) { drawButton(dc, "Acknowledge", "START: acknowledge"); }
+        if (bolus) { drawButton(dc, "Bolus", "START: bolus"); }
+        // A card with Clear or Acknowledge shows only its button. One that must be answered can't be closed
+        // otherwise, and one the watch may clear is for clearing (BACK still closes it, unhinted).
+        if (mustAct || clear) { return; }
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
         var close = dismisses ? (touch ? "swipe to dismiss" : "BACK to dismiss")
-            : (touch ? "tap to close" : (clear || bolus ? "BACK to close" : "START to close"));
+            : (touch ? "tap to close" : (bolus ? "BACK to close" : "START to close"));
         dc.drawText(cx, h * 0.85, Gfx.FONT_XTINY, close, vc);
     }
 }
@@ -245,13 +273,16 @@ class AlertCardDelegate extends FaDelegate {
     }
 
     // A tap at (x, y). On a card the swipe dismisses, a tap beside the button does nothing: one dismissing
-    // it read as the button's doing.
+    // it read as the button's doing. On one with Clear or Acknowledge, a tap beside the button does nothing either.
     function tapAt(x as Lang.Numeric, y as Lang.Numeric, nowMs as Lang.Number) as Lang.Boolean {
         if (!_view.takesPressAt(nowMs)) { return true; }
         var size = Nav.screenSize();
         if (_view.offersBolus() && Nav.inRect(x, y, AlertNoticeView.bolusRect(size[0], size[1]))) { return bolus(); }
         if (_view.clearable() && Nav.inRect(x, y, AlertNoticeView.clearRect(size[0], size[1]))) { return clear(); }
-        return _view.swipeDismisses() ? true : close();
+        if (_view.offersAcknowledge() && Nav.inRect(x, y, AlertNoticeView.clearRect(size[0], size[1]))) {
+            return acknowledge();
+        }
+        return (_view.swipeDismisses() || _view.mustAct() || _view.clearable()) ? true : close();
     }
 
     function select() as Lang.Boolean {
@@ -259,13 +290,19 @@ class AlertCardDelegate extends FaDelegate {
         if (!_view.takesPressAt(System.getTimer())) { return true; }
         if (_view.offersBolus()) { return bolus(); }
         if (_view.clearable()) { return clear(); }
+        if (_view.offersAcknowledge()) { return acknowledge(); }
         return _view.swipeDismisses() ? true : close();
     }
 
-    // A swipe or BACK on a card whose alert offers Dismiss; any other card keeps the system's handling.
-    function back() as Lang.Boolean { return swipedAt(System.getTimer()); }
-    function nextPage() as Lang.Boolean { return Nav.isTouch() ? swipedAt(System.getTimer()) : false; }
-    function previousPage() as Lang.Boolean { return Nav.isTouch() ? swipedAt(System.getTimer()) : false; }
+    // A swipe or BACK on a card whose alert offers Dismiss; on one that must be answered, nothing; any other
+    // card keeps the system's handling.
+    function back() as Lang.Boolean { return _view.mustAct() ? true : swipedAt(System.getTimer()); }
+    function nextPage() as Lang.Boolean {
+        return _view.mustAct() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
+    }
+    function previousPage() as Lang.Boolean {
+        return _view.mustAct() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
+    }
 
     // Dismisses the alert: the phone withdraws it, here and there, and the card closes. Only the user's swipe
     // or BACK does: a card closing itself once its alert has cleared (Nav.closeClearedAlert) sends nothing.
@@ -311,6 +348,17 @@ class AlertCardDelegate extends FaDelegate {
         var note = clearNote(sent, _view.fromList);
         if (note != null) { Banner.note(note); }
         return close();
+    }
+
+    // Tells the phone the user has seen it: its repeat and alarm stop there. The card closes; the alert stays
+    // listed while it holds. Not sent (the phone out of reach), it says so and the card still closes: it is
+    // the card's one way out, so the watch is never held on it.
+    private function acknowledge() as Lang.Boolean {
+        if (!Alerts.act(Alerts.idOf(_view.alert()), "acknowledge", Status.now())) {
+            Banner.note("Phone not connected — not acknowledged");
+        }
+        Nav.closeCard();
+        return true;
     }
 
     static function clearNote(sent as Lang.Boolean, fromList as Lang.Boolean) as Lang.String? {

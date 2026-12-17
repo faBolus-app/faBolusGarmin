@@ -13,6 +13,14 @@ wrong tree.
 
 ### Added
 
+- An alert repeating on the phone until acknowledged (a pump with no screen of its own, or an unknown bolus
+  outcome) must be answered: its card closes only by its button, Clear on pump where the watch may clear it
+  (which acknowledges it too), else Acknowledge, which sends the contract's `alertAction` `acknowledge` and
+  stops the phone's repeat and alarm; the alert stays listed while it holds. A tap, a swipe or BACK does
+  nothing there, and no hint shows. The button closes the card even with the phone out of reach, saying so.
+- Opening the app, a tap, a swipe or a button press is reported with the next poll (`userActed`), which the
+  phone sends a pump that tracks it as an interaction (a Mobi's Auto-Off timer). Staying open or refreshing
+  never is, and the background service's poll never says it.
 - The phone's Tia mode (Settings → Bolus & entry, off by default) reaches the watch as the config's
   `bolus.oddCarbs` (`down` or `up`). On, the carb dial takes only odd amounts or none: the step's
   multiples, an even one a gram down or up, so a 5 g step dials 5, 9, 15, 19 rounding down. A pre-fill that
@@ -42,6 +50,11 @@ wrong tree.
 
 ### Changed
 
+- A card with Clear on pump shows no "tap to close", and a tap beside the button does nothing; BACK or a
+  swipe still closes it without clearing. A card with nothing to act on (Pump disconnected) keeps "tap to
+  close".
+- A malfunction from a pump with no screen shows a short text the card has room for, with the support
+  number ("Pump stopped. Call Tandem: 1-877-801-6901"); the phone shows the whole text.
 - Once a bolus request reaches the phone, the watch goes back to the bolus screen rather than staying on
   the confirm. The chip over the bolus button, where the reading's age was, says what the request is
   doing, with the dose ("Sending 2.00 U", "Starting 2.00 U", "Delivering 2.00 U"), and the reading's age
