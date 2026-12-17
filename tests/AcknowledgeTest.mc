@@ -108,6 +108,36 @@ module AcknowledgeTest {
         return true;
     }
 
+    // The bolus's Cancel is never behind a card that must be answered: while a bolus is going, BACK or a swipe
+    // closes it (the system's handling), sending nothing, and its hint says so. The card is held again once
+    // no bolus is below it.
+    (:test)
+    function aCardOverABolusLetsBackReachCancel(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Nav.testOpened = [];
+        var acks = Support.payloadOf(Rez.JsonData.fixture_status_acknowledge)["alerts"];
+        var delivering = Support.payloadOf(Rez.JsonData.fixture_status_delivering)["bolus"];
+        Test.assert(Status.accept(Support.status({ "alerts" => acks, "bolus" => delivering }), NOW));
+        Test.assert(BolusFlow.canCancel());
+        var ids = [MALFUNCTION, OCCLUSION];
+        for (var i = 0; i < ids.size(); i += 1) {
+            var card = new AlertNoticeView(Alerts.current(ids[i] as Lang.String) as Lang.Dictionary, false);
+            card.onShow();
+            Test.assert(card.mustAct() && card.bolusBelow() && !card.heldUntilAnswered());
+            var d = new AlertCardDelegate(card);
+            Test.assert(!d.back());
+            Test.assert(!d.nextPage());
+        }
+        Support.eq(Link.testSent.size(), 0);
+        // The bolus ended: held again.
+        withStatus();
+        Test.assert(!BolusFlow.canCancel());
+        var held = new AlertNoticeView(Alerts.current(MALFUNCTION) as Lang.Dictionary, false);
+        Test.assert(held.heldUntilAnswered());
+        Test.assert(new AlertCardDelegate(held).back());
+        return true;
+    }
+
     // The next poll after a deliberate action says the user acted, once; polls on their own never do.
     (:test)
     function onlyADeliberateActionMarksThePoll(logger as Test.Logger) as Lang.Boolean {

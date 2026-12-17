@@ -18,6 +18,9 @@ wrong tree.
   (which acknowledges it too), else Acknowledge, which sends the contract's `alertAction` `acknowledge` and
   stops the phone's repeat and alarm; the alert stays listed while it holds. A tap, a swipe or BACK does
   nothing there, and no hint shows. The button closes the card even with the phone out of reach, saying so.
+  The bolus's Cancel is never behind it: while a bolus goes or may start, or over the bolus entry, confirm or
+  request screen, BACK or a swipe closes it ("swipe to the bolus"), sending nothing, and the alert stays
+  listed and repeating on the phone.
 - Opening the app, a tap, a swipe or a button press is reported with the next poll (`userActed`), which the
   phone sends a pump that tracks it as an interaction (a Mobi's Auto-Off timer). Staying open or refreshing
   never is, and the background service's poll never says it.

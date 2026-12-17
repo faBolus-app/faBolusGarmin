@@ -88,7 +88,9 @@ class AlertsListDelegate extends FaDelegate {
 // button does nothing there, so the one tap that acts is the button's. An alert repeating on the phone until
 // acknowledged must be answered: its card closes only by its button, Clear on pump where the watch may clear it,
 // else Acknowledge, which stops the phone's repeat and alarm (the alert stays listed while it holds). Nothing
-// else closes it, short of the alert clearing; the button always does, even with the phone out of reach.
+// else closes it, short of the alert clearing; the button always does, even with the phone out of reach. The
+// bolus's Cancel is never behind it: while a bolus goes or may start, or over a bolus being entered or its request
+// screen, BACK or a swipe closes it too, sending nothing, and the alert stays listed and repeating on the phone.
 class AlertNoticeView extends FaView {
     private var _alert as Lang.Dictionary;
     // Opened from the Alerts screen, which it closes back to, rather than come up over another screen.
@@ -170,8 +172,18 @@ class AlertNoticeView extends FaView {
 
     function offersBolus() as Lang.Boolean { return Wire.contains(actions(), "bolus"); }
 
-    // It repeats on the phone until acknowledged: the card closes only by its button.
+    // It repeats on the phone until acknowledged: the card closes only by its button, unless a bolus is below it.
     function mustAct() as Lang.Boolean { return Wire.contains(actions(), "acknowledge"); }
+
+    // A bolus whose Cancel the card mustn't stand in front of: one going or that may be about to start, or a
+    // bolus being entered or confirmed, or its request screen, under the card.
+    function bolusBelow() as Lang.Boolean {
+        var u = under();
+        return BolusFlow.canCancel() || Nav.inBolusFlow(u) || Nav.isRequestScreen(u);
+    }
+
+    // Only its button closes it: one that must be answered, with no bolus below.
+    function heldUntilAnswered() as Lang.Boolean { return mustAct() && !bolusBelow(); }
 
     // The Acknowledge button, for one that must be answered and can't be cleared from here.
     function offersAcknowledge() as Lang.Boolean { return mustAct() && !clearable(); }
@@ -248,6 +260,12 @@ class AlertNoticeView extends FaView {
         if (clear) { drawButton(dc, "Clear on pump", "START: clear on pump"); }
         if (ack) { drawButton(dc, "Acknowledge", "START: acknowledge"); }
         if (bolus) { drawButton(dc, "Bolus", "START: bolus"); }
+        // One that must be answered, over a bolus: BACK or a swipe goes back to the bolus and its Cancel.
+        if (mustAct && bolusBelow()) {
+            dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.85, Gfx.FONT_XTINY, touch ? "swipe to the bolus" : "BACK to the bolus", vc);
+            return;
+        }
         // A card with Clear or Acknowledge shows only its button. One that must be answered can't be closed
         // otherwise, and one the watch may clear is for clearing (BACK still closes it, unhinted).
         if (mustAct || clear) { return; }
@@ -294,14 +312,14 @@ class AlertCardDelegate extends FaDelegate {
         return _view.swipeDismisses() ? true : close();
     }
 
-    // A swipe or BACK on a card whose alert offers Dismiss; on one that must be answered, nothing; any other
-    // card keeps the system's handling.
-    function back() as Lang.Boolean { return _view.mustAct() ? true : swipedAt(System.getTimer()); }
+    // A swipe or BACK on a card whose alert offers Dismiss; on one held until answered, nothing; any other card,
+    // a held one over a bolus included, keeps the system's handling (BACK closes it, sending nothing).
+    function back() as Lang.Boolean { return _view.heldUntilAnswered() ? true : swipedAt(System.getTimer()); }
     function nextPage() as Lang.Boolean {
-        return _view.mustAct() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
+        return _view.heldUntilAnswered() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
     }
     function previousPage() as Lang.Boolean {
-        return _view.mustAct() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
+        return _view.heldUntilAnswered() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
     }
 
     // Dismisses the alert: the phone withdraws it, here and there, and the card closes. Only the user's swipe
