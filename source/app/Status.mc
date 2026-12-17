@@ -229,6 +229,16 @@ module Status {
             if (longest != null && step != null) { gate["extended"] = { "longestSec" => longest, "stepMU" => step }; }
         }
         if (Wire.bool(bolus, "reviewUnknown") == true) { gate["reviewUnknown"] = true; }
+        // An extended bolus's later part running beside the active bolus.
+        var lp = Wire.obj(bolus, "laterPart");
+        if (lp != null) {
+            var later = Wire.int(lp, "laterMU", 0, Wire.MAX_MU);
+            var dur = Wire.int(lp, "durationSec", 0, MAX_EXTENDED_SEC);
+            var at = Wire.int(lp, "startedAt", Wire.EPOCH_MIN, Wire.EPOCH_MAX);
+            if (later != null && dur != null && at != null) {
+                gate["laterPart"] = { "laterMU" => later, "durationSec" => dur, "startedAt" => at };
+            }
+        }
         out["bolus"] = gate;
         // A pump with no screen of its own: the watch's words point to faBolus, never to the pump.
         if (Wire.bool(p, "pumpScreen") == false) { out["noPumpScreen"] = true; }
@@ -516,6 +526,14 @@ module Status {
         if (b == null) { return null; }
         var o = b["extended"];
         return (o instanceof Lang.Dictionary) ? o : null;
+    }
+
+    // An extended bolus's later part running beside the active bolus, { laterMU, durationSec, startedAt }, or null.
+    function laterPart() as Lang.Dictionary? {
+        var b = bolusGate();
+        if (b == null) { return null; }
+        var l = b["laterPart"];
+        return (l instanceof Lang.Dictionary) ? l : null;
     }
 
     // The unknown outcome blocking a bolus can be reviewed and cleared from the watch (a pump with no screen).

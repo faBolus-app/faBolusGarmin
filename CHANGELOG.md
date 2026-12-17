@@ -20,7 +20,9 @@ wrong tree.
   long it has left and its Cancel, all through its later part. When a bolus's outcome is unknown, the bolus
   button says "Review last bolus": the review shows what faBolus sent beside the pump's last bolus and active
   insulin, read just then, and clears the block while that reading is under two minutes old. On such a pump the
-  watch's own words point to faBolus, never to the pump.
+  watch's own words point to faBolus, never to the pump. Cancel is offered there whenever the phone blocks a
+  bolus for one that may be going, beside the review when the outcome is unknown; and where the phone allows a
+  bolus during an extended bolus's later part, the button is Bolus beside Cancel.
 
 - An alert repeating on the phone until acknowledged (a pump with no screen of its own, or an unknown bolus
   outcome) must be answered: its card closes only by its button, Clear on pump where the watch may clear it

@@ -184,7 +184,10 @@ module MobiRemoteTest {
         Test.assert(Status.accept(Support.payloadOf(Rez.JsonData.fixture_status_outcome_unknown_reviewable), NOW));
         Test.assert(Status.unknownReviewable());
         Support.eq(BolusFlow.startBlock(NOW), BolusFlow.REVIEW_LABEL);
-        Nav.pressBolusAt(NOW);
+        // Cancel beside the review: on a pump with no screen a bolus whose outcome is unknown may still be going.
+        Test.assert(BolusFlow.canCancel());
+        Test.assert(BolusFlow.splitButton(NOW));
+        Nav.pressStartAt(NOW);
         Test.assert(Nav.testOpened != null && (Nav.testOpened as Lang.Array).size() == 1);
         var asked = Support.lastSent() as Lang.Dictionary;
         Support.eq(asked["kind"] as Lang.Object?, "reviewUnknown");
@@ -255,6 +258,39 @@ module MobiRemoteTest {
         ext["requestId"] = Wire.payload(Support.lastSent() as Lang.Dictionary)["requestId"];
         Test.assert(Review.onReview(ext, NOW + 4));
         Support.eq((Review.review() as Lang.Dictionary)["lastExtended"] as Lang.Object?, [3000, 3000, NOW - 200]);
+        return true;
+    }
+
+    // A later part beside a bolus all now: shown, and Cancel kept. When the phone allows a bolus meanwhile, the
+    // button is Bolus beside Cancel, and this watch's own extended request doesn't hold it.
+    (:test)
+    function aLaterPartBesideABolusKeepsCancelAndMayAllowABolus(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Test.assert(Status.accept(Support.payloadOf(Rez.JsonData.fixture_status_later_part_beside), NOW));
+        Support.eq(Status.laterPart(), { "laterMU" => 2000, "durationSec" => 7200, "startedAt" => NOW - 1800 });
+        Test.assert(BolusFlow.canCancel());
+        Test.assert(!BolusFlow.splitButton(NOW));
+        // The phone allows a bolus beside the later part.
+        offering();
+        BolusFlow.mode = "units";
+        BolusFlow.unitsMU = 4000;
+        Test.assert(BolusFlow.arm(NOW));
+        Test.assert(BolusFlow.extend(50, 7200, NOW));
+        Test.assert(BolusFlow.send(NOW));
+        Test.assert(BolusFlow.onOutcome(Support.outcome(BolusFlow.requestId() as Lang.String, "delivering"), NOW + 1));
+        var p = Support.status({ "sentAt" => NOW + 2 });
+        var gate = p["bolus"] as Lang.Dictionary;
+        gate["active"] = { "requestedMU" => 4000, "startedAt" => NOW, "extended" => { "laterMU" => 2000, "durationSec" => 7200 } };
+        Test.assert(Status.accept(p, NOW + 2));
+        Test.assert(BolusFlow.canStart(NOW + 2));
+        Test.assert(BolusFlow.splitButton(NOW + 2));
+        // Blocked by the phone, it's Cancel alone.
+        gate["canBolus"] = false;
+        gate["blockReason"] = "bolusInProgress";
+        p["sentAt"] = NOW + 3;
+        Test.assert(Status.accept(p, NOW + 3));
+        Test.assert(!BolusFlow.splitButton(NOW + 3));
+        Test.assert(BolusFlow.canCancel());
         return true;
     }
 

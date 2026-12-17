@@ -381,7 +381,7 @@ module BolusFlow {
         // A request wouldn't reach the phone. After the phone's own settings, which the notice's mute sits
         // with: with bolusing off there's nothing to hold.
         if (Link.sayOneWay(now)) { return ONE_WAY_BLOCK; }
-        if (busy()) { return "Bolus in progress"; }
+        if (busy() && !alongsideLaterPart()) { return "Bolus in progress"; }
         if (!Status.canBolus()) { return blockText(Status.blockReason()); }
         return null;
     }
@@ -897,7 +897,29 @@ module BolusFlow {
     // bolus. Whether that status is old is said on the button (activeBolusOld), and a press then says the
     // cancel may not arrive.
     function canCancel() as Lang.Boolean {
-        return Status.activeBolus() != null || busy();
+        return Status.activeBolus() != null || busy() || Status.laterPart() != null || mayBeRunning();
+    }
+
+    // On a pump with no screen nothing else can stop a bolus, so Cancel is offered whenever the phone blocks a new
+    // one for a bolus that may be going (in progress, its outcome unknown, or its record not safe), as the phone's
+    // own screen offers it. A cancel with nothing running changes nothing.
+    function mayBeRunning() as Lang.Boolean {
+        if (!Status.noPumpScreen()) { return false; }
+        var r = Status.blockReason();
+        return r != null && (r.equals("bolusInProgress") || r.equals("outcomeUnknown") || r.equals("deliveryLocked"));
+    }
+
+    // This watch's own extended bolus is in its later part and the phone says a bolus may start beside it (a pump
+    // that allows it): the request going doesn't hold the button. The phone decides; the watch only stops holding.
+    function alongsideLaterPart() as Lang.Boolean {
+        return _state.equals("delivering") && requestExtended() != null && Status.canBolus();
+    }
+
+    // The bolus button is two: start (Bolus, or the review) beside Cancel, on a touch watch, when both apply: a
+    // bolus may start beside a later part, or an unknown outcome on a pump with no screen is both reviewed and
+    // cancellable. A button watch keeps one button, Cancel first.
+    function splitButton(now as Lang.Number) as Lang.Boolean {
+        return Nav.isTouch() && canCancel() && (canStart(now) || reviewOffered(now));
     }
 
     // The bolus the status shows going was last confirmed long ago, and the phone hasn't answered since: it

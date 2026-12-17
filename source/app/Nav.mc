@@ -109,6 +109,12 @@ module Nav {
             Ui.requestUpdate();
             return;
         }
+        pressStartAt(now);
+    }
+
+    // The start half of a split button (BolusFlow.splitButton), or the button when nothing can be cancelled:
+    // the review, or the entry when a bolus may start.
+    function pressStartAt(now as Lang.Number) as Void {
         // An unknown outcome blocks a bolus on a pump with no screen: the button opens its review, where it may
         // be cleared beside a fresh read of the pump.
         if (BolusFlow.reviewOffered(now)) {
