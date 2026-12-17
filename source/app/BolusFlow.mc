@@ -624,7 +624,8 @@ module BolusFlow {
     // second look, so the confirm's two minutes start again. False, changing nothing, when it doesn't fit.
     function extend(percent as Lang.Number, durationSec as Lang.Number, now as Lang.Number) as Lang.Boolean {
         var s = extendPlan(percent, durationSec);
-        if (s == null || _armedAt == 0) { return false; }
+        // A confirm already past its two minutes isn't brought back: the dose is started over, as any expired one.
+        if (s == null || _armedAt == 0 || now - _armedAt > ARM_SEC || now < _armedAt) { return false; }
         _armedExtended = [percent, durationSec, s[0], s[1]];
         _armedAt = now;
         return true;

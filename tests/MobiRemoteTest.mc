@@ -124,6 +124,8 @@ module MobiRemoteTest {
         Support.eq(BolusFlow.extendStart(), [50, 7200]);
         Support.eq(BolusFlow.extendPercents(7200), [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]);
         Support.eq(BolusFlow.extendDurations(50).size(), 8);
+        // A confirm past its two minutes isn't brought back by choosing a split.
+        Test.assert(!BolusFlow.extend(50, 7200, NOW + BolusFlow.ARM_SEC + 1));
         Test.assert(BolusFlow.extend(50, 7200, NOW + 5));
         Support.eq(BolusFlow.armedExtended(), [50, 7200, 3000, 3000]);
         Support.eq(HoldView.extendedText(), "3.00 now · 3.00 over 2h");
