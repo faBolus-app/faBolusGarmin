@@ -131,6 +131,9 @@ class AlertNoticeView extends FaView {
 
     function onHide() as Void { Nav.cardHidden(self); }
 
+    // For tests: when the card showed, so its settle time can be passed without waiting.
+    function shownAtForTest(ms as Lang.Number) as Void { _shownAtMs = ms; }
+
     function takesPressAt(nowMs as Lang.Number) as Lang.Boolean {
         var at = _shownAtMs;
         return at != null && nowMs - at >= SETTLE_MS;
@@ -313,13 +316,24 @@ class AlertCardDelegate extends FaDelegate {
     }
 
     // A swipe or BACK on a card whose alert offers Dismiss; on one held until answered, nothing; any other card,
-    // a held one over a bolus included, keeps the system's handling (BACK closes it, sending nothing).
-    function back() as Lang.Boolean { return _view.heldUntilAnswered() ? true : swipedAt(System.getTimer()); }
+    // a held one over a bolus included, keeps the system's handling (BACK closes it, sending nothing). One that
+    // must be answered takes nothing in its first second either: a press meant for the screen beneath mustn't
+    // close an alarm unseen.
+    function back() as Lang.Boolean {
+        if (mustActSettling() || _view.heldUntilAnswered()) { return true; }
+        return swipedAt(System.getTimer());
+    }
     function nextPage() as Lang.Boolean {
-        return _view.heldUntilAnswered() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
+        if (mustActSettling() || _view.heldUntilAnswered()) { return true; }
+        return Nav.isTouch() ? swipedAt(System.getTimer()) : false;
     }
     function previousPage() as Lang.Boolean {
-        return _view.heldUntilAnswered() ? true : (Nav.isTouch() ? swipedAt(System.getTimer()) : false);
+        if (mustActSettling() || _view.heldUntilAnswered()) { return true; }
+        return Nav.isTouch() ? swipedAt(System.getTimer()) : false;
+    }
+
+    private function mustActSettling() as Lang.Boolean {
+        return _view.mustAct() && !_view.takesPressAt(System.getTimer());
     }
 
     // Dismisses the alert: the phone withdraws it, here and there, and the card closes. Only the user's swipe

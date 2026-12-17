@@ -125,6 +125,9 @@ module AcknowledgeTest {
             card.onShow();
             Test.assert(card.mustAct() && card.bolusBelow() && !card.heldUntilAnswered());
             var d = new AlertCardDelegate(card);
+            // In its first second a BACK meant for the bolus screen doesn't close it unseen.
+            Test.assert(d.back());
+            card.shownAtForTest(System.getTimer() - AlertNoticeView.SETTLE_MS - 1);
             Test.assert(!d.back());
             Test.assert(!d.nextPage());
         }
