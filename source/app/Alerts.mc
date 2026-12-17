@@ -300,7 +300,7 @@ module Alerts {
         var id = Link.newRoutineId(now);
         var sent = Link.transmit(Wire.dismiss(id, alertId), new SendListener(new Lang.Method(Alerts, :sendFailed), id), now);
         _dismissId = sent ? id : null;
-        _dismissNote = sent ? "Clearing…" : "Phone not connected — not cleared";
+        _dismissNote = sent ? "Clearing" : "Phone not connected — not cleared";
         return sent;
     }
 

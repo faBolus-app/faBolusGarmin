@@ -20,9 +20,9 @@ module BannerTest {
     (:test)
     function aNoteGoesByItself(logger as Test.Logger) as Lang.Boolean {
         Support.fresh();
-        Banner.noteAt("Clearing on pump…", 1000);
-        Support.eq(Banner.showing(1000), ["Clearing on pump…", false]);
-        Support.eq(Banner.textAt(1000 + Banner.NOTE_MS - 1), "Clearing on pump…");
+        Banner.noteAt("Clearing on pump", 1000);
+        Support.eq(Banner.showing(1000), ["Clearing on pump", false]);
+        Support.eq(Banner.textAt(1000 + Banner.NOTE_MS - 1), "Clearing on pump");
         Test.assert(!Banner.takesPressAt(1500));
         Support.eq(Banner.textAt(1000 + Banner.NOTE_MS), null);
         // A newer note replaces it, from its own start.
@@ -189,14 +189,14 @@ module BannerTest {
         return true;
     }
 
-    // The blocked bolus button's ask shows on the button, not in a banner: "Checking phone…" until the phone
+    // The blocked bolus button's ask shows on the button, not in a banner: "Checking phone" until the phone
     // answers, then what the button says; an ask that couldn't go says so for a few seconds.
     (:test)
     function theButtonSaysWhatItsAskDid(logger as Test.Logger) as Lang.Boolean {
         Support.connected();
         var t = NOW + Link.LIVE_SEC + 1;
         Nav.pressBolusAt(t);
-        Support.eq(Nav.askText(t), "Checking phone…");
+        Support.eq(Nav.askText(t), "Checking phone");
         Support.eq(Banner.showing(System.getTimer()), null);
         Test.assert(!Nav.askEnded(t + 1));
         Controller.phoneDataAt(Support.message("status", Support.status({ "sentAt" => t + 2 })), t + 2);
@@ -206,7 +206,7 @@ module BannerTest {
         // An ask the phone never answers runs out with the poll's wait.
         Support.connected();
         Nav.pressBolusAt(t);
-        Support.eq(Nav.askText(t + Link.REPLY_SEC - 1), "Checking phone…");
+        Support.eq(Nav.askText(t + Link.REPLY_SEC - 1), "Checking phone");
         Support.eq(Nav.askText(t + Link.REPLY_SEC), null);
         // One that couldn't go.
         Support.connected();
@@ -232,7 +232,7 @@ module BannerTest {
         Test.assert(Link.sayOneWay(NOW + 55));
         Support.eq(BolusFlow.startBlock(NOW + 55), BolusFlow.ONE_WAY_BLOCK);
         Nav.pressBolusAt(NOW + 55);
-        Support.eq(Nav.askText(NOW + 55), "Checking phone…");
+        Support.eq(Nav.askText(NOW + 55), "Checking phone");
         Support.eq(Banner.showing(System.getTimer()), null);
         return true;
     }
@@ -262,13 +262,13 @@ module BannerTest {
         return true;
     }
 
-    // Clearing an alert from the Alerts screen says nothing more: the screen shows "Clearing…" itself. A card
+    // Clearing an alert from the Alerts screen says nothing more: the screen shows "Clearing" itself. A card
     // that came up over another screen closes back to it, so it says what happened in a note.
     (:test)
     function aClearSaysWhatHappenedWhereItCanBeSeen(logger as Test.Logger) as Lang.Boolean {
         Support.eq(AlertCardDelegate.clearNote(true, true), null);
         Support.eq(AlertCardDelegate.clearNote(false, true), null);
-        Support.eq(AlertCardDelegate.clearNote(true, false), "Clearing on pump…");
+        Support.eq(AlertCardDelegate.clearNote(true, false), "Clearing on pump");
         Support.eq(AlertCardDelegate.clearNote(false, false), "Phone not connected — not cleared");
         return true;
     }

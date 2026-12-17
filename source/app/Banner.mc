@@ -5,7 +5,7 @@ using Toybox.WatchUi as Ui;
 
 // A message drawn by the app over whichever screen shows, in place of the system toast, which the app can't
 // style or place. Most of what a press does shows on the screen itself (the button says "Cancelling" or
-// "Checking phone…"); this is for what can't. Two kinds:
+// "Checking phone"); this is for what can't. Two kinds:
 // - a note says what happened where the screen can't ("Cancel sent" of a bolus started elsewhere, which
 //   leaves the button "Cancel"). It goes by itself after a few seconds. A tap on it closes it and nothing
 //   else; the rest of the screen works as before;

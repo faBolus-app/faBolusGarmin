@@ -1091,9 +1091,9 @@ module BolusFlow {
     // A cancel in hand shows on the button ("Cancelling"), as on the main screen; the headline stays what the
     // bolus is doing.
     function headline(now as Lang.Number) as Lang.String {
-        if (_state.equals("sending")) { return "Sending…"; }
-        if (_state.equals("received") || _state.equals("accepted")) { return "Starting…"; }
-        if (_state.equals("delivering")) { return "Delivering…"; }
+        if (_state.equals("sending")) { return "Sending"; }
+        if (_state.equals("received") || _state.equals("accepted")) { return "Starting"; }
+        if (_state.equals("delivering")) { return "Delivering"; }
         if (_state.equals("delivered")) { return "Delivered"; }
         if (_state.equals("stopped")) { return "Stopped"; }
         if (_state.equals("refused")) { return "Pump refused"; }

@@ -459,7 +459,7 @@ class CorrectionView extends BolusFlowView {
             dc.drawText(mx, r[1] + r[3] * 0.66, over ? Gfx.FONT_XTINY : Gfx.FONT_SMALL, over ? "Over limit" : doseText(mu), vc);
         }
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.825, Gfx.FONT_XTINY, Nav.isTouch() ? "BACK to cancel" : "UP/DOWN · START", vc);
+        dc.drawText(cx, h * 0.825, Gfx.FONT_XTINY, Nav.isTouch() ? "swipe to cancel" : "UP/DOWN · START", vc);
     }
 }
 
@@ -641,7 +641,7 @@ class StaleBolusView extends BolusFlowView {
             dc.drawText(mx, r[1] + r[3] * 0.66, Gfx.FONT_SMALL, CorrectionView.doseText(doseMU(list[i])), vc);
         }
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.825, Gfx.FONT_XTINY, Nav.isTouch() ? "BACK to cancel" : "UP/DOWN · START", vc);
+        dc.drawText(cx, h * 0.825, Gfx.FONT_XTINY, Nav.isTouch() ? "swipe to cancel" : "UP/DOWN · START", vc);
     }
 }
 
@@ -788,7 +788,7 @@ class HoldView extends BolusFlowView {
         return [w / 2 - w * 0.20, h * 0.745, w * 0.40, h * 0.08];
     }
 
-    static function extendLabel() as Lang.String { return BolusFlow.armedExtended() == null ? "Extend…" : "All now"; }
+    static function extendLabel() as Lang.String { return BolusFlow.armedExtended() == null ? "Extend" : "All now"; }
 
     // The split centred at `y`: the food grey, the rest yellow when it is the user's answer, so a mistap on
     // the question shows before anything is sent. An extended bolus shows its own split instead, yellow: it is
@@ -910,7 +910,7 @@ class HoldView extends BolusFlowView {
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.40, Gfx.FONT_SMALL, BolusFlow.armBlockText(block), vc);
             dc.drawText(cx, h * 0.54, Gfx.FONT_XTINY, "not sent — start over", vc);
-            dc.drawText(cx, h * 0.80, Gfx.FONT_XTINY, "BACK to exit", vc);
+            dc.drawText(cx, h * 0.80, Gfx.FONT_XTINY, Nav.isTouch() ? "swipe to exit" : "BACK to exit", vc);
             return;
         }
         dc.setColor(0x8AB4FF, Gfx.COLOR_TRANSPARENT);
@@ -934,7 +934,7 @@ class HoldView extends BolusFlowView {
             // is sent either way.
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, extend ? h * 0.90 : h * 0.83, Gfx.FONT_XTINY,
-                        choice != null ? "BACK to change" : "BACK to cancel", vc);
+                        choice != null ? "swipe to change" : "swipe to cancel", vc);
             var r = radius(w);
             for (var i = 0; i < 3; i += 1) {
                 var c = center(i, w, h);
@@ -1006,9 +1006,10 @@ class HoldView extends BolusFlowView {
         // An extended bolus going: how much is spread over how long, which is why it takes so long.
         var ext = BolusFlow.requestExtended();
         if (line == null && ext != null && BolusFlow.busy()) {
-            line = Display.units(ext[0]) + " U spread over " + Display.duration(ext[1]);
+            // A line each, so a duration never breaks across two.
+            line = Display.units(ext[0]) + " U over " + Display.duration(ext[1]);
             var left = BolusFlow.extendedLeft(now);
-            if (left != null) { line = line + ", " + left; }
+            if (left != null) { line = line + "\n" + left; }
         }
         var oneWay = BolusFlow.oneWayHint(now);
         if (oneWay != null) { line = oneWay; }
@@ -1039,7 +1040,7 @@ class HoldView extends BolusFlowView {
             dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_SMALL, Nav.isTouch() ? label : label + " (START)", vc);
         } else {
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.80, Gfx.FONT_XTINY, "BACK to exit", vc);
+            dc.drawText(cx, h * 0.80, Gfx.FONT_XTINY, Nav.isTouch() ? "swipe to exit" : "BACK to exit", vc);
         }
     }
 }

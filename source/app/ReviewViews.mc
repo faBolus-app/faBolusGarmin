@@ -57,13 +57,14 @@ class ReviewView extends FaView {
         var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
         var state = Review.state();
         dc.setColor(Gfx.COLOR_YELLOW, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.12, Gfx.FONT_SMALL, "Last bolus unknown", vc);
+        // Short enough for the round screen's narrow top.
+        dc.drawText(cx, h * 0.15, Gfx.FONT_TINY, "Bolus unknown", vc);
         if (state.equals("shown")) {
             drawReview(dc, w, h, cx, vc, now);
         } else {
             var text = "";
-            if (state.equals("reading")) { text = "Reading the pump…"; }
-            else if (state.equals("clearing")) { text = "Clearing…"; }
+            if (state.equals("reading")) { text = "Reading the pump"; }
+            else if (state.equals("clearing")) { text = "Clearing"; }
             else if (state.equals("none")) { text = Review.problemText(Review.problem()); }
             else if (state.equals("cleared")) { text = "Cleared. You can bolus again. The outcome stays unknown."; }
             else if (state.equals("stale")) { text = "The pump's reading is no longer fresh. Read it again."; }
@@ -74,7 +75,7 @@ class ReviewView extends FaView {
                         vc);
             if (state.equals("cleared") && _closeTimer == null) {
                 var t = new Timer.Timer();
-                t.start(method(:closeSoon), 2500, false);
+                t.start(method(:closeSoon), 4000, false);
                 _closeTimer = t;
             }
         }
@@ -88,7 +89,7 @@ class ReviewView extends FaView {
             dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_XTINY, Nav.isTouch() ? b[0] : b[0] + " (START)", vc);
         } else {
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.86, Gfx.FONT_XTINY, "BACK to close", vc);
+            dc.drawText(cx, h * 0.86, Gfx.FONT_XTINY, Nav.isTouch() ? "swipe to close" : "BACK to close", vc);
         }
     }
 
@@ -100,25 +101,28 @@ class ReviewView extends FaView {
         if (r == null) { return; }
         var phoneNow = Status.phoneNow(now);
         var outcomes = r["outcomes"] as Lang.Array;
-        var first = outcomes[outcomes.size() - 1] as Lang.Array<Lang.Number>;
-        var sent = "faBolus sent " + Display.units(first[0]) + " U, " + Display.ago(phoneNow - first[1]);
-        if (outcomes.size() > 1) { sent = sent + " (+" + (outcomes.size() - 1).toString() + " more)"; }
+        var newest = outcomes[outcomes.size() - 1] as Lang.Array<Lang.Number>;
+        // Each a grey label over its value, so the longest value has the screen's whole width.
+        var sentLabel = outcomes.size() > 1 ? "faBolus sent (newest of " + outcomes.size().toString() + ")" : "faBolus sent";
+        var sent = Display.units(newest[0]) + " U · " + Display.ago(phoneNow - newest[1]);
         var last = r["lastBolus"];
-        var pump = "Pump: no finished bolus";
+        var pump = "None finished";
         if (last instanceof Lang.Array) {
             var l = last as Lang.Array<Lang.Number>;
-            pump = "Pump: " + Display.units(l[1]) + " of " + Display.units(l[0]) + " U, " + Display.ago(phoneNow - l[2]);
+            pump = Display.units(l[1]) + " of " + Display.units(l[0]) + " U · " + Display.ago(phoneNow - l[2]);
         }
         var iob = "Active insulin " + Display.units(r["iobMU"] as Lang.Number) + " U";
         var age = Review.readAge(now);
         var read = (age != null && age > Review.USABLE_SEC) ? "Read too long ago to clear" : "Read just now";
-        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.27, Gfx.FONT_XTINY, sent, vc);
-        dc.drawText(cx, h * 0.38, Gfx.FONT_XTINY, pump, vc);
-        dc.drawText(cx, h * 0.49, Gfx.FONT_XTINY, iob, vc);
         dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.60, Gfx.FONT_XTINY, read, vc);
-        dc.drawText(cx, h * 0.69, Gfx.FONT_XTINY, "Clearing lets you bolus again", vc);
+        dc.drawText(cx, h * 0.245, Gfx.FONT_XTINY, sentLabel, vc);
+        dc.drawText(cx, h * 0.40, Gfx.FONT_XTINY, "Pump's last bolus", vc);
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.315, Gfx.FONT_XTINY, sent, vc);
+        dc.drawText(cx, h * 0.47, Gfx.FONT_XTINY, pump, vc);
+        dc.drawText(cx, h * 0.57, Gfx.FONT_XTINY, iob, vc);
+        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.66, Gfx.FONT_XTINY, read, vc);
     }
 }
 

@@ -63,7 +63,7 @@ module Nav {
     }
 
     // A press of a blocked bolus button that asked the phone. What came of it shows on the button itself,
-    // where the user is looking, for exactly as long as it lasts: "Checking phone…" until the phone answers
+    // where the user is looking, for exactly as long as it lasts: "Checking phone" until the phone answers
     // or the ask runs out, and then whatever the button says; an ask that couldn't go, for a few seconds.
     var _askedAt as Lang.Number = 0;
     var _askWent as Lang.Boolean = false;
@@ -78,7 +78,7 @@ module Nav {
     function askText(now as Lang.Number) as Lang.String? {
         if (_askedAt == 0 || now < _askedAt) { return null; }
         if (_askWent) {
-            return (Link.outstanding() && now - _askedAt < Link.REPLY_SEC) ? "Checking phone…" : null;
+            return (Link.outstanding() && now - _askedAt < Link.REPLY_SEC) ? "Checking phone" : null;
         }
         return (now - _askedAt < NOT_SENT_SEC) ? "Not sent — try again" : null;
     }

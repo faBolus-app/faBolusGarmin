@@ -433,7 +433,7 @@ module FaultTest {
         Support.eq(Link.testSent.size(), sent);
         Test.assert(BolusFlow.cancelling(NOW + 10));
         // The button says the cancel is in hand; the headline stays what the request is doing.
-        Support.eq(BolusFlow.headline(NOW + 10), "Sending…");
+        Support.eq(BolusFlow.headline(NOW + 10), "Sending");
         // Shown through the phone's 60 s wait behind an unanswered request, then Cancel again; the hint to
         // use the pump only once 5 s have gone with no end to the bolus.
         Test.assert(!BolusFlow.cancelSlow(NOW + 3 + 4));
@@ -576,7 +576,7 @@ module FaultTest {
         Test.assert(Alerts.dismiss("pump.alert.2", NOW + 1));
         var second = Wire.text(Wire.payload(Support.lastSent() as Lang.Dictionary), "requestId", "");
         Alerts.sendFailed(first);
-        Support.eq(Alerts.note(), "Clearing…");
+        Support.eq(Alerts.note(), "Clearing");
         Test.assert(Alerts.onDismissResult({ "requestId" => second, "alertId" => "pump.alert.2", "result" => "cleared" }, NOW));
         Support.eq(Alerts.shown().size(), 1);
         // Its own error is shown.
@@ -601,7 +601,7 @@ module FaultTest {
         Test.assert(BolusFlow.cancelling(NOW + 3));
         BolusFlow.cancelFailed(NOW + 3);
         Test.assert(!BolusFlow.cancelling(NOW + 3));
-        Support.eq(BolusFlow.headline(NOW + 3), "Sending…");
+        Support.eq(BolusFlow.headline(NOW + 3), "Sending");
         Test.assert(BolusFlow.canCancel());
         return true;
     }

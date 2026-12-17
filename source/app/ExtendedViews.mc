@@ -22,15 +22,16 @@ class ExtendedView extends BolusFlowView {
         }
     }
 
+    // The steppers sit wide of the value, so the longest ("1h 30m", "90% now") clears them.
     static function minusCenter(i as Lang.Number, w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
-        return [w * 0.17, h * (i == 0 ? 0.36 : 0.56)];
+        return [w * 0.15, h * (i == 0 ? 0.34 : 0.54)];
     }
     static function plusCenter(i as Lang.Number, w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
-        return [w * 0.83, h * (i == 0 ? 0.36 : 0.56)];
+        return [w * 0.85, h * (i == 0 ? 0.34 : 0.54)];
     }
-    static function stepRadius(w as Lang.Number) as Lang.Numeric { return w * 0.10; }
+    static function stepRadius(w as Lang.Number) as Lang.Numeric { return w * 0.09; }
     static function useRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
-        return [w / 2 - w * 0.31, h * 0.74, w * 0.62, h * 0.14];
+        return [w / 2 - w * 0.30, h * 0.70, w * 0.60, h * 0.13];
     }
 
     // The split for the choice, [nowMU, laterMU], or null when it doesn't fit (the dose moved under it).
@@ -66,9 +67,10 @@ class ExtendedView extends BolusFlowView {
         var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
         var touch = Nav.isTouch();
         dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.13, Gfx.FONT_XTINY, "Extended bolus · " + Display.units(BolusFlow.armedDose()) + " U", vc);
+        dc.drawText(cx, h * 0.15, Gfx.FONT_XTINY, "Extend " + Display.units(BolusFlow.armedDose()) + " U", vc);
         var s = split();
-        var labels = [percent.toString() + "% now", "over " + Display.duration(duration)];
+        // The value, and under it what it gives: the share now, then how long the rest takes.
+        var labels = [percent.toString() + "% now", Display.duration(duration)];
         var details = s != null
             ? [Display.units(s[0]) + " U now", Display.units(s[1]) + " U later"]
             : ["", ""];
@@ -91,9 +93,9 @@ class ExtendedView extends BolusFlowView {
         dc.setColor(s != null ? 0x5C6BE6 : 0x333333, Gfx.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(ur[0], ur[1], ur[2], ur[3], 10);
         dc.setColor(s != null ? Gfx.COLOR_WHITE : Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, ur[1] + ur[3] / 2, Gfx.FONT_SMALL, touch ? "Use this split" : "Use split (START)", vc);
+        dc.drawText(cx, ur[1] + ur[3] / 2, Gfx.FONT_TINY, touch ? "Use this split" : "Use (START)", vc);
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.92, Gfx.FONT_XTINY, touch ? "BACK: no change" : "MENU row · BACK: no change", vc);
+        dc.drawText(cx, h * 0.89, Gfx.FONT_XTINY, touch ? "swipe to cancel" : "MENU row · BACK cancels", vc);
     }
 }
 
