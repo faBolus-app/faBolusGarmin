@@ -40,6 +40,8 @@ module Link {
     // What the next poll asks for.
     var _wantHistory as Lang.Boolean = false;
     var _wantFreshGlucose as Lang.Boolean = false;
+    // The user acted on purpose since the last poll went (userActed).
+    var _userActed as Lang.Boolean = false;
     // Asks handed over since the phone last answered one (see asked), and when the first of them went.
     var _asks as Lang.Number = 0;
     var _askSince as Lang.Number = 0;
@@ -61,6 +63,7 @@ module Link {
         _watchTooOld = false;
         _wantHistory = false;
         _wantFreshGlucose = false;
+        _userActed = false;
         _asks = 0;
         _askSince = 0;
         testSent = [];
@@ -200,17 +203,23 @@ module Link {
     function wantHistory() as Void { _wantHistory = true; }
     function wantFreshGlucose() as Void { _wantFreshGlucose = true; }
 
+    // The user opened the app, tapped it or pressed a button: the next poll says so, once. Only a deliberate
+    // action calls this, never a timer or a redraw, so an app left open says it no more.
+    function userActed() as Void { _userActed = true; }
+
     // Sends a poll now, naming the config revision the watch holds and the bolus request it waits on.
     function poll(now as Lang.Number) as Lang.Boolean {
         // While the asks add up to a one-way link the poll asks for the chart too, so a link that's back
         // proves it with the answer rather than wait for the next bolus.
         var askHistory = _wantHistory || _asks >= ONE_WAY_ASKS;
-        var msg = Wire.poll(Prefs.revision(), BolusFlow.awaitingId(now), askHistory, _wantFreshGlucose);
+        var msg = Wire.poll(Prefs.revision(), BolusFlow.awaitingId(now), askHistory, _wantFreshGlucose,
+                            _userActed);
         _pollSentAt = now;
         var sent = hand(msg, new SendListener(new Lang.Method(Link, :pollFailed), now));
         if (sent) {
             if (askHistory) { asked(now); }
             _wantFreshGlucose = false;
+            _userActed = false;
         } else {
             missed();
         }
