@@ -670,7 +670,9 @@ module BolusFlow {
     function armBlock(now as Lang.Number) as Lang.String? {
         if (_armedAt == 0 || _armedMU < Calculator.STEP_MU) { return "expired"; }
         if (!Prefs.bolusEnabled() || Prefs.readOnly()) { return "off"; }
-        if (busy()) { return "busy"; }
+        // This watch's own extended bolus in its later part doesn't hold a bolus the phone allows beside it, the same
+        // exception the bolus button makes (startBlock).
+        if (busy() && !alongsideLaterPart()) { return "busy"; }
         if (!Link.phoneLive(now)) { return "phone"; }
         if (!Status.canBolus()) { return "blocked"; }
         if (now - _armedAt > ARM_SEC) { return "expired"; }

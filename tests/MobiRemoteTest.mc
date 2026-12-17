@@ -284,6 +284,14 @@ module MobiRemoteTest {
         Test.assert(Status.accept(p, NOW + 2));
         Test.assert(BolusFlow.canStart(NOW + 2));
         Test.assert(BolusFlow.splitButton(NOW + 2));
+        // And the bolus all now beside it is armed and sent: a new request, with no extended part.
+        var first = BolusFlow.requestId();
+        BolusFlow.unitsMU = 1000;
+        Test.assert(BolusFlow.arm(NOW + 2));
+        Test.assert(BolusFlow.armBlock(NOW + 2) == null);
+        Test.assert(BolusFlow.send(NOW + 2));
+        Test.assert(!(BolusFlow.requestId() as Lang.String).equals(first as Lang.String));
+        Test.assert(BolusFlow.requestExtended() == null);
         // Blocked by the phone, it's Cancel alone.
         gate["canBolus"] = false;
         gate["blockReason"] = "bolusInProgress";
