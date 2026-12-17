@@ -734,7 +734,7 @@ module BolusFlow {
             ? Wire.bolusUnits(id, stamp, _armedMU, _armedConfirmed)
             : Wire.bolusCalculator(id, stamp, _armedInsulin ? null : _armedCarbs, _armedInsulin ? _armedFoodMU : null,
                                    _armedMU, _armedGlucose, _armedIncludeStale, _armedConfirmed, _armedDecline);
-        msg = Wire.withExtended(msg, _armedExtended);
+        msg = Wire.withNoScreenPump(Wire.withExtended(msg, _armedExtended));
         _id = id;
         _sentChoice = _armedChoice;
         _sentAt = now;

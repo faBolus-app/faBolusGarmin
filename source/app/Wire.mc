@@ -172,6 +172,16 @@ module Wire {
         return { "version" => VERSION, "kind" => "poll", "payload" => body };
     }
 
+    // This app handles a pump with no screen of its own: its words point to faBolus, and it reviews and clears an
+    // unknown outcome. Every poll and bolus request says so; the phone refuses such a pump to an app that doesn't,
+    // and a phone from before it ignores the field.
+    (:background)
+    function withNoScreenPump(msg as Lang.Dictionary) as Lang.Dictionary {
+        var body = msg["payload"] as Lang.Dictionary;
+        body["noScreenPump"] = true;
+        return msg;
+    }
+
     // What the phone may ask the user to confirm before a dose goes (a refused outcome's `confirm`), and a
     // new request names once they went on (`confirmed`). The phone matches each by its kind alone, so each
     // goes back as the kind it was asked as: "bolusLimitsNotChecked" (the pump's hourly count couldn't be

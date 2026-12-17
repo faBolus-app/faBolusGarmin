@@ -415,8 +415,9 @@ module ContractTest {
         Support.eq(p["sentAt"] as Lang.Object?, NOW);
         Support.eq(p["requestId"] as Lang.Object?, BolusFlow.requestId());
         Support.eq(BolusFlow.state(), "sending");
-        // Same keys as the fixture.
-        Support.eq(p.size(), Support.payloadOf(Rez.JsonData.fixture_bolus_units).size());
+        // The fixture's keys, and noScreenPump: every request says this app handles a pump with no screen.
+        Support.eq(p.size(), Support.payloadOf(Rez.JsonData.fixture_bolus_units).size() + 1);
+        Test.assert(Wire.bool(p, "noScreenPump") == true);
         return true;
     }
 }

@@ -22,7 +22,9 @@ wrong tree.
   insulin, read just then, and clears the block while that reading is under two minutes old. On such a pump the
   watch's own words point to faBolus, never to the pump. Cancel is offered there whenever the phone blocks a
   bolus for one that may be going, beside the review when the outcome is unknown; and where the phone allows a
-  bolus during an extended bolus's later part, the button is Bolus beside Cancel.
+  bolus during an extended bolus's later part, the button is Bolus beside Cancel. The app tells the phone it
+  handles such a pump (`noScreenPump` on its poll and every bolus request); the phone refuses one to an older
+  watch app.
 
 - An alert repeating on the phone until acknowledged (a pump with no screen of its own, or an unknown bolus
   outcome) must be answered: its card closes only by its button, Clear on pump where the watch may clear it

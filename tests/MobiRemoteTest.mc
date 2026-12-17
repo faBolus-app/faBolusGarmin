@@ -99,9 +99,12 @@ module MobiRemoteTest {
     // What the watch sends for an extended bolus and a review is exactly the fixtures the phone's tests decode.
     (:test)
     function extendedAndReviewMessagesAreTheFixtures(logger as Test.Logger) as Lang.Boolean {
-        var bolus = Wire.withExtended(Wire.bolusCarbs("1793534390-17-121800", NOW - 10, 45, 6000, null, false, [], false),
-                                      [50, 7200, 3000, 3000]);
+        var bolus = Wire.withNoScreenPump(
+            Wire.withExtended(Wire.bolusCarbs("1793534390-17-121800", NOW - 10, 45, 6000, null, false, [], false),
+                              [50, 7200, 3000, 3000]));
         Test.assert(Support.same(bolus, Support.fixture(Rez.JsonData.fixture_bolus_carbs_extended)));
+        Test.assert(Support.same(Wire.withNoScreenPump(Wire.poll("81cee7f84ea2a9d1", null, false, false, false)),
+                                 Support.fixture(Rez.JsonData.fixture_poll_no_screen_pump)));
         Test.assert(Support.same(Wire.reviewUnknown("1793534395-u1-119400"),
                                  Support.fixture(Rez.JsonData.fixture_reviewUnknown)));
         Test.assert(Support.same(Wire.clearUnknown("1793534395-c1-119500", "1793534395-u1-119400"),
@@ -292,6 +295,8 @@ module MobiRemoteTest {
         Test.assert(BolusFlow.send(NOW + 2));
         Test.assert(!(BolusFlow.requestId() as Lang.String).equals(first as Lang.String));
         Test.assert(BolusFlow.requestExtended() == null);
+        // Every request says this app handles a pump with no screen, which the phone requires of one.
+        Test.assert(Wire.bool(Wire.payload(Support.lastSent() as Lang.Dictionary), "noScreenPump") == true);
         // Blocked by the phone, it's Cancel alone.
         gate["canBolus"] = false;
         gate["blockReason"] = "bolusInProgress";
