@@ -307,8 +307,9 @@ module MobiRemoteTest {
         return true;
     }
 
-    // A cancel names this watch's request only while it may still be going: once settled, the press is for the
-    // bolus the user sees going (a later part beside it), which the phone finds when the cancel names none.
+    // A cancel names this watch's request only while the phone sends or delivers it: unknown or settled, the press
+    // is for the bolus the user sees going (a later part beside it), which the phone finds when the cancel names
+    // none.
     (:test)
     function aCancelNamesItsRequestOnlyWhileItMayBeGoing(logger as Test.Logger) as Lang.Boolean {
         Support.connected();
@@ -319,8 +320,12 @@ module MobiRemoteTest {
         var id = BolusFlow.requestId() as Lang.String;
         Test.assert(BolusFlow.cancel(NOW + 1));
         Support.eq(Wire.payload(Support.lastSent() as Lang.Dictionary)["bolusRequestId"] as Lang.Object?, id);
-        Test.assert(BolusFlow.onOutcome(Support.outcome(id, "delivered"), NOW + 2));
+        // Unknown: its bolus may have ended, so the press is for whatever runs.
+        Test.assert(BolusFlow.onOutcome(Support.outcome(id, "unknown"), NOW + 2));
         Test.assert(BolusFlow.cancel(NOW + 3));
+        Test.assert(!Wire.payload(Support.lastSent() as Lang.Dictionary).hasKey("bolusRequestId"));
+        Test.assert(BolusFlow.onOutcome(Support.outcome(id, "delivered"), NOW + 4));
+        Test.assert(BolusFlow.cancel(NOW + 5));
         Test.assert(!Wire.payload(Support.lastSent() as Lang.Dictionary).hasKey("bolusRequestId"));
         return true;
     }
