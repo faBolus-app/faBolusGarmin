@@ -14,7 +14,7 @@ module Review {
     const RESEND_SEC = 10;
     const NO_ANSWER_SEC = 60;
     const MAX_OUTCOMES = 8;
-    const PROBLEMS = ["checkOnPump", "nothingToReview", "pumpNotRead", "reviewOnPhone"];
+    const PROBLEMS = ["checkOnPump", "nothingToReview", "pumpNotRead", "reviewOnPhone", "bolusRunning"];
     const RESULTS = ["cleared", "stale", "refused"];
 
     // "idle"; "reading" (asked for the review); "shown" (a review held); "none" (the phone said why there's
@@ -140,6 +140,15 @@ module Review {
             if (mu == null || given == null || at == null) { return null; }
             out["lastBolus"] = [mu, given, at];
         }
+        // An extended bolus's later part, as the pump last recorded it (`at` when it ended).
+        var later = Wire.obj(p, "lastExtended");
+        if (later != null) {
+            var mu = Wire.int(later, "mU", 0, Wire.MAX_MU);
+            var given = Wire.int(later, "deliveredMU", 0, Wire.MAX_MU);
+            var at = Wire.int(later, "at", Wire.EPOCH_MIN, Wire.EPOCH_MAX);
+            if (mu == null || given == null || at == null) { return null; }
+            out["lastExtended"] = [mu, given, at];
+        }
         return out;
     }
 
@@ -178,6 +187,7 @@ module Review {
         if (problem.equals("checkOnPump")) { return "Check the pump's history for this bolus."; }
         if (problem.equals("nothingToReview")) { return "Nothing to clear: bolusing isn't blocked."; }
         if (problem.equals("reviewOnPhone")) { return "Too many to list here. Review them in faBolus on the phone."; }
+        if (problem.equals("bolusRunning")) { return "The pump is still delivering it. Clear it once it ends, or cancel it."; }
         return "Couldn't read the pump just now. Keep the phone near it and try again.";
     }
 }

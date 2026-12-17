@@ -30,13 +30,22 @@ class ReviewView extends FaView {
         }
         if (state.equals("stale") || state.equals("noAnswer")) { return ["Read again", true]; }
         if (state.equals("none") && "pumpNotRead".equals(Review.problem())) { return ["Try again", true]; }
+        // Still delivering: nothing to clear, but its Cancel, never gated, as on the phone.
+        if (state.equals("none") && "bolusRunning".equals(Review.problem())) { return [CANCEL, true]; }
         return null;
     }
 
     // A press of the button: clears while the read is fresh, else reads again.
+    static const CANCEL = "Cancel bolus";
+
     static function press(now as Lang.Number) as Void {
         var b = button(now);
         if (b == null || !b[1]) { return; }
+        if (b[0].equals(CANCEL)) {
+            Nav.pressCancel(now);
+            Ui.requestUpdate();
+            return;
+        }
         if (Review.state().equals("shown") && Review.canClear(now)) {
             if (!Review.clear(now)) { Banner.warn("Phone not connected — not cleared"); }
         } else {
@@ -83,7 +92,8 @@ class ReviewView extends FaView {
         if (b != null) {
             var r = buttonRect(w, h);
             var clears = b[0].equals("Clear, allow bolus");
-            dc.setColor(clears ? 0xB05A00 : 0x5C6BE6, Gfx.COLOR_TRANSPARENT);
+            var cancels = b[0].equals(CANCEL);
+            dc.setColor(cancels ? Gfx.COLOR_RED : (clears ? 0xB05A00 : 0x5C6BE6), Gfx.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
             dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_XTINY, Nav.isTouch() ? b[0] : b[0] + " (START)", vc);
@@ -111,6 +121,13 @@ class ReviewView extends FaView {
             var l = last as Lang.Array<Lang.Number>;
             pump = Display.units(l[1]) + " of " + Display.units(l[0]) + " U · " + Display.ago(phoneNow - l[2]);
         }
+        // An extended bolus's later part: what the pump last recorded of it, on its own line under the bolus.
+        var laterPart = r["lastExtended"];
+        var later = null as Lang.String?;
+        if (laterPart instanceof Lang.Array) {
+            var e = laterPart as Lang.Array<Lang.Number>;
+            later = "later " + Display.units(e[1]) + " of " + Display.units(e[0]) + " U · " + Display.ago(phoneNow - e[2]);
+        }
         var iob = "Active insulin " + Display.units(r["iobMU"] as Lang.Number) + " U";
         var age = Review.readAge(now);
         var read = (age != null && age > Review.USABLE_SEC) ? "Read too long ago to clear" : "Read just now";
@@ -120,9 +137,15 @@ class ReviewView extends FaView {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 0.315, Gfx.FONT_XTINY, sent, vc);
         dc.drawText(cx, h * 0.47, Gfx.FONT_XTINY, pump, vc);
-        dc.drawText(cx, h * 0.57, Gfx.FONT_XTINY, iob, vc);
+        // With a later part the rest moves down a line, still clear of the button.
+        var y = 0.57;
+        if (later != null) {
+            dc.drawText(cx, h * 0.535, Gfx.FONT_XTINY, later, vc);
+            y = 0.61;
+        }
+        dc.drawText(cx, h * y, Gfx.FONT_XTINY, iob, vc);
         dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.66, Gfx.FONT_XTINY, read, vc);
+        dc.drawText(cx, h * (y + 0.075), Gfx.FONT_XTINY, read, vc);
     }
 }
 

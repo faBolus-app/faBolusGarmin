@@ -235,6 +235,29 @@ module MobiRemoteTest {
         return true;
     }
 
+    // The pump still delivering it: nothing to clear, and the review offers its Cancel. An extended bolus's last
+    // later part reads beside its last bolus.
+    (:test)
+    function aBolusStillRunningOffersCancel(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Test.assert(Status.accept(Support.payloadOf(Rez.JsonData.fixture_status_outcome_unknown_reviewable), NOW));
+        Test.assert(Review.start(NOW));
+        var p = Support.payloadOf(Rez.JsonData.fixture_unknownReview_still_running);
+        p["requestId"] = Wire.payload(Support.lastSent() as Lang.Dictionary)["requestId"];
+        Test.assert(Review.onReview(p, NOW + 1));
+        Support.eq(Review.state(), "none");
+        Support.eq(ReviewView.button(NOW + 1), [ReviewView.CANCEL, true]);
+        ReviewView.press(NOW + 2);
+        Support.eq((Support.lastSent() as Lang.Dictionary)["kind"] as Lang.Object?, "cancel");
+
+        Test.assert(Review.start(NOW + 3));
+        var ext = Support.payloadOf(Rez.JsonData.fixture_unknownReview_extended);
+        ext["requestId"] = Wire.payload(Support.lastSent() as Lang.Dictionary)["requestId"];
+        Test.assert(Review.onReview(ext, NOW + 4));
+        Support.eq((Review.review() as Lang.Dictionary)["lastExtended"] as Lang.Object?, [3000, 3000, NOW - 200]);
+        return true;
+    }
+
     // No answer: asked again every 10 s, then said.
     (:test)
     function aReviewWithNoAnswerIsAskedAgainThenSaid(logger as Test.Logger) as Lang.Boolean {
