@@ -307,6 +307,24 @@ module MobiRemoteTest {
         return true;
     }
 
+    // A cancel names this watch's request only while it may still be going: once settled, the press is for the
+    // bolus the user sees going (a later part beside it), which the phone finds when the cancel names none.
+    (:test)
+    function aCancelNamesItsRequestOnlyWhileItMayBeGoing(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        BolusFlow.mode = "units";
+        BolusFlow.unitsMU = 1000;
+        Test.assert(BolusFlow.arm(NOW));
+        Test.assert(BolusFlow.send(NOW));
+        var id = BolusFlow.requestId() as Lang.String;
+        Test.assert(BolusFlow.cancel(NOW + 1));
+        Support.eq(Wire.payload(Support.lastSent() as Lang.Dictionary)["bolusRequestId"] as Lang.Object?, id);
+        Test.assert(BolusFlow.onOutcome(Support.outcome(id, "delivered"), NOW + 2));
+        Test.assert(BolusFlow.cancel(NOW + 3));
+        Test.assert(!Wire.payload(Support.lastSent() as Lang.Dictionary).hasKey("bolusRequestId"));
+        return true;
+    }
+
     // No answer: asked again every 10 s, then said.
     (:test)
     function aReviewWithNoAnswerIsAskedAgainThenSaid(logger as Test.Logger) as Lang.Boolean {

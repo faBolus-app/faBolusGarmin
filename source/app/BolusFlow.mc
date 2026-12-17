@@ -950,7 +950,10 @@ module BolusFlow {
 
     function cancel(now as Lang.Number) as Lang.Boolean {
         // Never gated, not even on the Bluetooth flag: a cancel that can't go comes back as an error.
-        var sent = Link.hand(Wire.cancel(Link.newRequestId(now), _id),
+        // It names this watch's request only while that may still be going: one settled has nothing left to stop,
+        // and named, the phone would send the cancel to it alone rather than to the bolus the user sees going (an
+        // extended bolus's later part, or one from the phone).
+        var sent = Link.hand(Wire.cancel(Link.newRequestId(now), open() ? _id : null),
                              new SendListener(new Lang.Method(BolusFlow, :cancelFailed), now));
         if (sent) { _cancelAt = now; }
         return sent;
