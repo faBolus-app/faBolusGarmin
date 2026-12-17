@@ -187,10 +187,14 @@ module Screens {
     // disabled button that says why (below it, the round screen has no room for a reason). Read-only shows
     // no Bolus button at all.
     // The split button's halves: start on the left, Cancel on the right, with a gap so a finger can't land on both.
+    // The pair is wider than the single button, as far as the round screen allows at the main screen's button
+    // (its bottom corners stay inside the circle), so each word keeps a margin in its half at the same font.
     function splitHalves(r as Lang.Array<Lang.Numeric>) as Lang.Array<Lang.Array<Lang.Numeric>> {
-        var gap = r[2] * 0.04;
-        var half = (r[2] - gap) / 2;
-        return [[r[0], r[1], half, r[3]], [r[0] + half + gap, r[1], half, r[3]]];
+        var wide = r[2] * 1.17;
+        var x = r[0] - (wide - r[2]) / 2;
+        var gap = wide * 0.04;
+        var half = (wide - gap) / 2;
+        return [[x, r[1], half, r[3]], [x + half + gap, r[1], half, r[3]]];
     }
 
     // A tap on a split button: its half acts. False when the button isn't split, or the tap is on neither half.
