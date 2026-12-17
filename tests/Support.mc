@@ -64,6 +64,7 @@ module Support {
         History.reset();
         BolusFlow.forget();
         BolusFlow.reset();
+        Review.reset();
         Alerts.reset();
         Link.reset();
         Controller.reset();

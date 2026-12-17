@@ -1,0 +1,140 @@
+using Toybox.Graphics as Gfx;
+using Toybox.Lang;
+using Toybox.Timer;
+using Toybox.WatchUi as Ui;
+
+// The review of a bolus whose outcome is unknown, on a pump with no screen of its own (Review): what faBolus
+// sent beside the pump's last bolus and active insulin, read just now, and the button that clears the block
+// while that read is fresh. Opened by the bolus button, which says "Review last bolus" then. BACK closes it with
+// nothing sent.
+class ReviewView extends FaView {
+    private var _closeTimer as Timer.Timer?;
+
+    function initialize() { FaView.initialize(); }
+
+    function onHide() as Void {
+        var t = _closeTimer;
+        if (t != null) { t.stop(); }
+        _closeTimer = null;
+    }
+
+    static function buttonRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
+        return [w / 2 - w * 0.32, h * 0.76, w * 0.64, h * 0.13];
+    }
+
+    // The button's label and whether a press does something, or null for none.
+    static function button(now as Lang.Number) as [Lang.String, Lang.Boolean]? {
+        var state = Review.state();
+        if (state.equals("shown")) {
+            return Review.canClear(now) ? ["Clear, allow bolus", true] : ["Read again", true];
+        }
+        if (state.equals("stale") || state.equals("noAnswer")) { return ["Read again", true]; }
+        if (state.equals("none") && "pumpNotRead".equals(Review.problem())) { return ["Try again", true]; }
+        return null;
+    }
+
+    // A press of the button: clears while the read is fresh, else reads again.
+    static function press(now as Lang.Number) as Void {
+        var b = button(now);
+        if (b == null || !b[1]) { return; }
+        if (Review.state().equals("shown") && Review.canClear(now)) {
+            if (!Review.clear(now)) { Banner.warn("Phone not connected — not cleared"); }
+        } else {
+            Review.start(now);
+        }
+        Ui.requestUpdate();
+    }
+
+    function closeSoon() as Void { Nav.popTop(Ui.SLIDE_DOWN); }
+
+    function draw(dc as Gfx.Dc) as Void {
+        var now = Status.now();
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
+        dc.clear();
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
+        var state = Review.state();
+        dc.setColor(Gfx.COLOR_YELLOW, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.12, Gfx.FONT_SMALL, "Last bolus unknown", vc);
+        if (state.equals("shown")) {
+            drawReview(dc, w, h, cx, vc, now);
+        } else {
+            var text = "";
+            if (state.equals("reading")) { text = "Reading the pump…"; }
+            else if (state.equals("clearing")) { text = "Clearing…"; }
+            else if (state.equals("none")) { text = Review.problemText(Review.problem()); }
+            else if (state.equals("cleared")) { text = "Cleared. You can bolus again. The outcome stays unknown."; }
+            else if (state.equals("stale")) { text = "The pump's reading is no longer fresh. Read it again."; }
+            else if (state.equals("refused")) { text = "This watch can't clear it. Clear it in faBolus on the phone."; }
+            else if (state.equals("noAnswer")) { text = "No answer from the phone."; }
+            dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.45, Gfx.FONT_XTINY, Gfx.fitTextToArea(text, Gfx.FONT_XTINY, w * 0.80, h * 0.36, true),
+                        vc);
+            if (state.equals("cleared") && _closeTimer == null) {
+                var t = new Timer.Timer();
+                t.start(method(:closeSoon), 2500, false);
+                _closeTimer = t;
+            }
+        }
+        var b = button(now);
+        if (b != null) {
+            var r = buttonRect(w, h);
+            var clears = b[0].equals("Clear, allow bolus");
+            dc.setColor(clears ? 0xB05A00 : 0x5C6BE6, Gfx.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(r[0], r[1], r[2], r[3], 10);
+            dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, r[1] + r[3] / 2, Gfx.FONT_XTINY, Nav.isTouch() ? b[0] : b[0] + " (START)", vc);
+        } else {
+            dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.86, Gfx.FONT_XTINY, "BACK to close", vc);
+        }
+    }
+
+    // faBolus's boluses whose outcome is unknown, the pump's last bolus and its active insulin, each with how long
+    // ago, and how old the reading is: the user compares them before clearing.
+    private function drawReview(dc as Gfx.Dc, w as Lang.Number, h as Lang.Number, cx as Lang.Number,
+                                vc as Lang.Number, now as Lang.Number) as Void {
+        var r = Review.review();
+        if (r == null) { return; }
+        var phoneNow = Status.phoneNow(now);
+        var outcomes = r["outcomes"] as Lang.Array;
+        var first = outcomes[outcomes.size() - 1] as Lang.Array<Lang.Number>;
+        var sent = "faBolus sent " + Display.units(first[0]) + " U, " + Display.ago(phoneNow - first[1]);
+        if (outcomes.size() > 1) { sent = sent + " (+" + (outcomes.size() - 1).toString() + " more)"; }
+        var last = r["lastBolus"];
+        var pump = "Pump: no finished bolus";
+        if (last instanceof Lang.Array) {
+            var l = last as Lang.Array<Lang.Number>;
+            pump = "Pump: " + Display.units(l[1]) + " of " + Display.units(l[0]) + " U, " + Display.ago(phoneNow - l[2]);
+        }
+        var iob = "Active insulin " + Display.units(r["iobMU"] as Lang.Number) + " U";
+        var age = Review.readAge(now);
+        var read = (age != null && age > Review.USABLE_SEC) ? "Read too long ago to clear" : "Read just now";
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.27, Gfx.FONT_XTINY, sent, vc);
+        dc.drawText(cx, h * 0.38, Gfx.FONT_XTINY, pump, vc);
+        dc.drawText(cx, h * 0.49, Gfx.FONT_XTINY, iob, vc);
+        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.60, Gfx.FONT_XTINY, read, vc);
+        dc.drawText(cx, h * 0.69, Gfx.FONT_XTINY, "Clearing lets you bolus again", vc);
+    }
+}
+
+class ReviewDelegate extends FaDelegate {
+    function initialize() { FaDelegate.initialize(); }
+
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
+        var c = evt.getCoordinates();
+        var size = Nav.screenSize();
+        if (Nav.inRect(c[0], c[1], ReviewView.buttonRect(size[0], size[1]))) { ReviewView.press(Status.now()); }
+        return true;
+    }
+
+    function select() as Lang.Boolean {
+        if (Nav.isTouch()) { return false; }
+        ReviewView.press(Status.now());
+        return true;
+    }
+}

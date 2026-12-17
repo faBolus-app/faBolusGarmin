@@ -774,9 +774,32 @@ class HoldView extends BolusFlowView {
         return parts == null ? null : parts[0] + parts[1];
     }
 
+    // An extended bolus chosen for the dose, in one line: what goes now and what goes over how long. This is the
+    // split the 1 → 2 → 3 sends, and the phone refuses any other.
+    static function extendedText() as Lang.String? {
+        var ext = BolusFlow.armedExtended();
+        if (ext == null) { return null; }
+        return Display.units(ext[2]) + " now · " + Display.units(ext[3]) + " over " + Display.duration(ext[1]);
+    }
+
+    // The button that opens the extended choice, or takes the dose back to all now, where the pump takes one from
+    // the watch.
+    static function extendRect(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> {
+        return [w / 2 - w * 0.20, h * 0.745, w * 0.40, h * 0.08];
+    }
+
+    static function extendLabel() as Lang.String { return BolusFlow.armedExtended() == null ? "Extend…" : "All now"; }
+
     // The split centred at `y`: the food grey, the rest yellow when it is the user's answer, so a mistap on
-    // the question shows before anything is sent.
+    // the question shows before anything is sent. An extended bolus shows its own split instead, yellow: it is
+    // the user's choice.
     static function drawSplit(dc as Gfx.Dc, cx as Lang.Numeric, y as Lang.Numeric) as Void {
+        var ext = extendedText();
+        if (ext != null) {
+            dc.setColor(Gfx.COLOR_YELLOW, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, y, Gfx.FONT_XTINY, ext, Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
+            return;
+        }
         var parts = splitParts();
         if (parts == null) { return; }
         var font = Gfx.FONT_XTINY;
@@ -800,6 +823,22 @@ class HoldView extends BolusFlowView {
     }
 
     function taps() as Lang.Number { return _taps; }
+
+    // Opens the extended choice over this screen, or takes the dose back to all now. Either way the confirm starts
+    // over: the dose to confirm is another.
+    function toggleExtended() as Void {
+        if (sent || !BolusFlow.canExtend()) { return; }
+        _taps = 0;
+        armed = false;
+        holdProgress = 0.0;
+        if (BolusFlow.armedExtended() != null) {
+            BolusFlow.clearExtended();
+        } else {
+            var v = new ExtendedView();
+            Nav.open(v, new ExtendedDelegate(v), false);
+        }
+        Ui.requestUpdate();
+    }
 
     // A tap on circle `n`: in order it counts, out of order it starts over; the third sends.
     function tapped(n as Lang.Number) as Void {
@@ -883,10 +922,19 @@ class HoldView extends BolusFlowView {
             drawSplit(dc, cx, h * 0.31);
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.69, Gfx.FONT_XTINY, "Tap 1 - 2 - 3 in order", vc);
+            var extend = BolusFlow.canExtend();
+            if (extend) {
+                var er = extendRect(w, h);
+                dc.setColor(0x333333, Gfx.COLOR_TRANSPARENT);
+                dc.fillRoundedRectangle(er[0], er[1], er[2], er[3], 8);
+                dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+                dc.drawText(cx, er[1] + er[3] / 2, Gfx.FONT_XTINY, extendLabel(), vc);
+            }
             // Always the way out: back to the question that gave the dose, or back to the dose screen. Nothing
             // is sent either way.
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.83, Gfx.FONT_XTINY, choice != null ? "BACK to change" : "BACK to cancel", vc);
+            dc.drawText(cx, extend ? h * 0.90 : h * 0.83, Gfx.FONT_XTINY,
+                        choice != null ? "BACK to change" : "BACK to cancel", vc);
             var r = radius(w);
             for (var i = 0; i < 3; i += 1) {
                 var c = center(i, w, h);
@@ -913,7 +961,8 @@ class HoldView extends BolusFlowView {
                 dc.fillRoundedRectangle(bx, by, bw * holdProgress, bh, 4);
             }
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.74, Gfx.FONT_XTINY, "release cancels", vc);
+            dc.drawText(cx, h * 0.74, Gfx.FONT_XTINY, BolusFlow.canExtend() ? "release cancels · MENU " + extendLabel()
+                        : "release cancels", vc);
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.84, Gfx.FONT_XTINY, BolusFlow.armedChoice() != null ? "BACK to change" : "BACK to cancel", vc);
         }
@@ -954,9 +1003,16 @@ class HoldView extends BolusFlowView {
         var line = BolusFlow.text();
         if (delivered != null) { line = Display.units(delivered) + " U delivered"; }
         if (asking && cantConfirm) { line = CANT_CONFIRM; }
+        // An extended bolus going: how much is spread over how long, which is why it takes so long.
+        var ext = BolusFlow.requestExtended();
+        if (line == null && ext != null && BolusFlow.busy()) {
+            line = Display.units(ext[0]) + " U spread over " + Display.duration(ext[1]);
+            var left = BolusFlow.extendedLeft(now);
+            if (left != null) { line = line + ", " + left; }
+        }
         var oneWay = BolusFlow.oneWayHint(now);
         if (oneWay != null) { line = oneWay; }
-        if (BolusFlow.cancelSlow(now)) { line = BolusFlow.CANCEL_HINT; }
+        if (BolusFlow.cancelSlow(now)) { line = BolusFlow.cancelHint(); }
         if (line != null) {
             dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
             // Three lines under the headline, above the button: the phone's reason is often that long.
@@ -1013,6 +1069,10 @@ class HoldDelegate extends FaDelegate {
             }
             return true;
         }
+        if (BolusFlow.canExtend() && Nav.inRect(c[0], c[1], HoldView.extendRect(w, h))) {
+            _view.toggleExtended();
+            return true;
+        }
         var r = HoldView.radius(w);
         for (var i = 0; i < 3; i += 1) {
             var ctr = HoldView.center(i, w, h);
@@ -1040,6 +1100,15 @@ class HoldDelegate extends FaDelegate {
         }
         if (!_view.armed && k == Ui.KEY_UP) { begin(k); }
         else if (_view.armed && (k == Ui.KEY_ENTER || k == Ui.KEY_START)) { begin(k); }
+        return true;
+    }
+
+    // MENU on a button watch: the extended choice, or back to all now.
+    function menu() as Lang.Boolean {
+        if (Nav.isTouch() || _view.sent) { return false; }
+        stop();
+        _holding = null;
+        _view.toggleExtended();
         return true;
     }
 

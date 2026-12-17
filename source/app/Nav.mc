@@ -109,6 +109,12 @@ module Nav {
             Ui.requestUpdate();
             return;
         }
+        // An unknown outcome blocks a bolus on a pump with no screen: the button opens its review, where it may
+        // be cleared beside a fresh read of the pump.
+        if (BolusFlow.reviewOffered(now)) {
+            openReview(now);
+            return;
+        }
         if (!BolusFlow.canStart(now)) {
             // The phone can't hear the watch: the button already says to restart the watch. Ask again in case
             // it's back (a chart ask still standing goes with the poll, and its answer clears the block).
@@ -181,6 +187,12 @@ module Nav {
         if (w == null || !w.stillAlive()) { return null; }
         var v = w.get();
         return (v instanceof Ui.View) ? v : null;
+    }
+
+    // The review of the unknown outcome, asked of the phone as it opens.
+    function openReview(now as Lang.Number) as Void {
+        Review.start(now);
+        open(new ReviewView(), new ReviewDelegate(), false);
     }
 
     // A fresh entry, started from `prefillFrom`'s pre-fill when it has one; `replace` takes the place of the

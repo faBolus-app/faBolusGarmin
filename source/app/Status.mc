@@ -37,7 +37,7 @@ module Status {
     const TRENDS = ["flat", "up", "upup", "up45", "down", "downdown", "down45"];
     // Why the pump says its reading shouldn't correct a dose (faBolus GlucoseCautionToken).
     (:background)
-    const CAUTIONS = ["low", "high", "sensor", "checkbg", "autofilloff", "notread"];
+    const CAUTIONS = ["low", "high", "sensor", "checkbg", "autofilloff", "notread", "notreported"];
     (:background)
     const SEVERITIES = ["info", "warning", "critical"];
     (:background)
@@ -46,6 +46,9 @@ module Status {
     const ACTIVITIES = ["normal", "sleep", "exercise"];
     (:background)
     const MAX_ALERTS = 32;
+    // An extended bolus's duration on the wire, seconds: up to a day (the phone's WireLimits.extendedSeconds).
+    (:background)
+    const MAX_EXTENDED_SEC = 86400;
 
     // How far behind the watch's clock a message's sentAt may be and still count as sent just now: time in
     // transit, and the clocks' small disagreement. Further behind, it was held on its way here. Every
@@ -206,12 +209,29 @@ module Status {
                 var clean = { "requestedMU" => requested, "startedAt" => started } as Lang.Dictionary;
                 var delivered = Wire.int(a, "deliveredMU", 0, Wire.MAX_MU);
                 if (delivered != null) { clean["deliveredMU"] = delivered; }
+                // An extended bolus's later part, which runs for hours after the bolus status stops naming it.
+                var ext = Wire.obj(a, "extended");
+                if (ext != null) {
+                    var later = Wire.int(ext, "laterMU", 0, Wire.MAX_MU);
+                    var dur = Wire.int(ext, "durationSec", 0, MAX_EXTENDED_SEC);
+                    if (later != null && dur != null) { clean["extended"] = { "laterMU" => later, "durationSec" => dur }; }
+                }
                 gate["active"] = clean;
             }
         }
         var limit = Wire.int(bolus, "remoteLimitMU", 0, Wire.MAX_MU);
         if (limit != null) { gate["remoteLimitMU"] = limit; }
+        // The pump takes an extended bolus from the watch; absent from a phone that wouldn't take one.
+        var offer = Wire.obj(bolus, "extended");
+        if (offer != null) {
+            var longest = Wire.int(offer, "longestSec", 0, MAX_EXTENDED_SEC);
+            var step = Wire.int(offer, "stepMU", 1, Wire.MAX_MU);
+            if (longest != null && step != null) { gate["extended"] = { "longestSec" => longest, "stepMU" => step }; }
+        }
+        if (Wire.bool(bolus, "reviewUnknown") == true) { gate["reviewUnknown"] = true; }
         out["bolus"] = gate;
+        // A pump with no screen of its own: the watch's words point to faBolus, never to the pump.
+        if (Wire.bool(p, "pumpScreen") == false) { out["noPumpScreen"] = true; }
 
         var items = [] as Lang.Array;
         for (var i = 0; i < alerts.size(); i += 1) {
@@ -488,6 +508,28 @@ module Status {
         if (b == null) { return null; }
         var a = b["active"];
         return (a instanceof Lang.Dictionary) ? a : null;
+    }
+
+    // The extended bolus the pump takes from the watch, { longestSec, stepMU }, or null when it takes none.
+    function extendedOffer() as Lang.Dictionary? {
+        var b = bolusGate();
+        if (b == null) { return null; }
+        var o = b["extended"];
+        return (o instanceof Lang.Dictionary) ? o : null;
+    }
+
+    // The unknown outcome blocking a bolus can be reviewed and cleared from the watch (a pump with no screen).
+    function unknownReviewable() as Lang.Boolean {
+        var b = bolusGate();
+        if (b == null || !"outcomeUnknown".equals(blockReason())) { return false; }
+        return Wire.bool(b, "reviewUnknown") == true;
+    }
+
+    // The pump has no screen of its own: nothing is checked, cleared or stopped on the pump.
+    function noPumpScreen() as Lang.Boolean {
+        var p = _p;
+        if (p == null) { return false; }
+        return Wire.bool(p, "noPumpScreen") == true;
     }
 
     function remoteLimit() as Lang.Number? {

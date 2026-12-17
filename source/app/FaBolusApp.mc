@@ -133,6 +133,7 @@ module Controller {
     // Separate from tick so tests can drive the clock.
     function tickAt(now as Lang.Number) as Void {
         var changed = BolusFlow.tick(now);
+        if (Review.tick(now)) { changed = true; }
         // The phone is back in reach. The polls missed while it was away backed the watch off, but they say
         // nothing about the phone app, so the watch asks at once rather than after the backed-off wait. The
         // misses stand until the phone answers, and a poll still waiting holds the next, so a link that drops

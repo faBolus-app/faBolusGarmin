@@ -206,6 +206,10 @@ module Screens {
             if (why == null) {
                 fill = 0x5C6BE6;
                 labelColor = Gfx.COLOR_WHITE;
+            } else if (BolusFlow.reviewOffered(now)) {
+                // Not a dead end: a press opens the review.
+                fill = 0xB05A00;
+                labelColor = Gfx.COLOR_WHITE;
             } else {
                 // A press asked the phone: what came of it, until the phone answers, in a dim Bolus blue.
                 var asked = Nav.askText(now);
