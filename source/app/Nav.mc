@@ -63,7 +63,7 @@ module Nav {
     }
 
     // A press of a blocked bolus button that asked the phone. What came of it shows on the button itself,
-    // where the user is looking, for exactly as long as it lasts: "Checking phone…" until the phone answers
+    // where the user is looking, for exactly as long as it lasts: "Checking phone" until the phone answers
     // or the ask runs out, and then whatever the button says; an ask that couldn't go, for a few seconds.
     var _askedAt as Lang.Number = 0;
     var _askWent as Lang.Boolean = false;
@@ -78,7 +78,7 @@ module Nav {
     function askText(now as Lang.Number) as Lang.String? {
         if (_askedAt == 0 || now < _askedAt) { return null; }
         if (_askWent) {
-            return (Link.outstanding() && now - _askedAt < Link.REPLY_SEC) ? "Checking phone…" : null;
+            return (Link.outstanding() && now - _askedAt < Link.REPLY_SEC) ? "Checking phone" : null;
         }
         return (now - _askedAt < NOT_SENT_SEC) ? "Not sent — try again" : null;
     }
@@ -107,6 +107,18 @@ module Nav {
         if (BolusFlow.canCancel()) {
             pressCancel(now);
             Ui.requestUpdate();
+            return;
+        }
+        pressStartAt(now);
+    }
+
+    // The start half of a split button (BolusFlow.splitButton), or the button when nothing can be cancelled:
+    // the review, or the entry when a bolus may start.
+    function pressStartAt(now as Lang.Number) as Void {
+        // An unknown outcome blocks a bolus on a pump with no screen: the button opens its review, where it may
+        // be cleared beside a fresh read of the pump.
+        if (BolusFlow.reviewOffered(now)) {
+            openReview(now);
             return;
         }
         if (!BolusFlow.canStart(now)) {
@@ -181,6 +193,12 @@ module Nav {
         if (w == null || !w.stillAlive()) { return null; }
         var v = w.get();
         return (v instanceof Ui.View) ? v : null;
+    }
+
+    // The review of the unknown outcome, asked of the phone as it opens.
+    function openReview(now as Lang.Number) as Void {
+        Review.start(now);
+        open(new ReviewView(), new ReviewDelegate(), false);
     }
 
     // A fresh entry, started from `prefillFrom`'s pre-fill when it has one; `replace` takes the place of the

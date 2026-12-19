@@ -13,6 +13,19 @@ wrong tree.
 
 ### Added
 
+- A bolus on a pump with no screen of its own (a Mobi), once the phone's build delivers to one. Its CGM
+  reading says "CGM not checked" and the dose is carbs only. From the confirm screen an extended bolus can be
+  chosen (the share now and how long the rest takes, only from what Tandem's rules allow), and the confirm then
+  shows that split for the 1-2-3; the phone refuses any other split. An extended bolus shows as going, with how
+  long it has left and its Cancel, all through its later part. When a bolus's outcome is unknown, the bolus
+  button says "Review last bolus": the review shows what faBolus sent beside the pump's last bolus and active
+  insulin, read just then, and clears the block while that reading is under two minutes old. On such a pump the
+  watch's own words point to faBolus, never to the pump. Cancel is offered there whenever the phone blocks a
+  bolus for one that may be going, beside the review when the outcome is unknown; and where the phone allows a
+  bolus during an extended bolus's later part, the button is Bolus beside Cancel. The app tells the phone it
+  handles such a pump (`noScreenPump` on its poll and every bolus request); the phone refuses one to an older
+  watch app.
+
 - An alert repeating on the phone until acknowledged (a pump with no screen of its own, or an unknown bolus
   outcome) must be answered: its card closes only by its button, Clear on pump where the watch may clear it
   (which acknowledges it too), else Acknowledge, which sends the contract's `alertAction` `acknowledge` and
@@ -53,6 +66,9 @@ wrong tree.
 
 ### Changed
 
+- Headlines and notes no longer end in "…" (Sending, Starting, Delivering, Clearing, Checking phone). On a
+  touch watch the bolus screens' hints say "swipe to cancel", "swipe to change" or "swipe to exit", as the
+  alert cards say swipe; a button watch still says BACK.
 - A card with Clear on pump shows no "tap to close", and a tap beside the button does nothing; BACK or a
   swipe still closes it without clearing. A card with nothing to act on (Pump disconnected) keeps "tap to
   close".

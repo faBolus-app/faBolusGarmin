@@ -70,6 +70,9 @@ module BolusFlow {
     var _armedSplit as Lang.Array<Lang.Number>? = null;
     // What the user confirmed, from the phone's answer to the request this dose was sent as before.
     var _armedConfirmed as Lang.Array = [];
+    // The armed dose spread as an extended bolus, [percent now, durationSec, nowMU, laterMU], or null for all of
+    // it now. Chosen on the confirm screen, whose split then shows it, for the user's 1 → 2 → 3.
+    var _armedExtended as Lang.Array<Lang.Number>? = null;
 
     function reset() as Void {
         mode = Prefs.defaultMode();
@@ -81,6 +84,7 @@ module BolusFlow {
         _armedAt = 0;
         _armedMU = 0;
         _armedConfirmed = [];
+        _armedExtended = null;
     }
 
     function toggleMode() as Void {
@@ -283,6 +287,8 @@ module BolusFlow {
         if (caution.equals("checkbg")) { return "CGM says check BG"; }
         if (caution.equals("autofilloff")) { return "Auto-fill off"; }
         if (caution.equals("notread")) { return "Checking CGM state"; }
+        // A pump with no screen never reports its CGM's state, so its reading is never checked.
+        if (caution.equals("notreported")) { return "CGM not checked"; }
         return "CGM can't be used";
     }
 
@@ -375,13 +381,23 @@ module BolusFlow {
         // A request wouldn't reach the phone. After the phone's own settings, which the notice's mute sits
         // with: with bolusing off there's nothing to hold.
         if (Link.sayOneWay(now)) { return ONE_WAY_BLOCK; }
-        if (busy()) { return "Bolus in progress"; }
+        if (busy() && !alongsideLaterPart()) { return "Bolus in progress"; }
         if (!Status.canBolus()) { return blockText(Status.blockReason()); }
         return null;
     }
 
+    // The bolus button opens the unknown outcome's review: everything else would let a bolus start, and the one
+    // block is an unknown outcome the watch may clear.
+    function reviewOffered(now as Lang.Number) as Lang.Boolean {
+        var why = startBlock(now);
+        return why != null && why.equals(REVIEW_LABEL);
+    }
+
     // Two lines on the bolus button, the remedy first: measured on the venu3s, each line fits the button.
     const ONE_WAY_BLOCK = "Restart watch: phone can't hear";
+    // The bolus button while an unknown outcome blocks a bolus on a pump with no screen: a press opens its
+    // review, where it may be cleared.
+    const REVIEW_LABEL = "Review last bolus";
 
     // Under the request's headline while the phone can't hear the watch: the request may never reach it,
     // and restarting the watch is what brought the link back. Never that nothing was delivered: the
@@ -389,7 +405,9 @@ module BolusFlow {
     function oneWayHint(now as Lang.Number) as Lang.String? {
         if (!Link.sayOneWay(now)) { return null; }
         if (_state.equals("sending")) { return "Phone can't hear the watch. Restart the watch."; }
-        if (_state.equals("noAnswer")) { return "Phone can't hear the watch. Restart the watch and check the pump."; }
+        if (_state.equals("noAnswer")) {
+            return "Phone can't hear the watch. Restart the watch and check " + (Status.noPumpScreen() ? "faBolus." : "the pump.");
+        }
         return null;
     }
 
@@ -401,7 +419,9 @@ module BolusFlow {
         if (reason.equals("readOnly")) { return "Read-only"; }
         if (reason.equals("watchBolusOff")) { return "Bolusing off (phone)"; }
         if (reason.equals("pumpCannotBolus")) { return "Pump can't bolus"; }
-        if (reason.equals("outcomeUnknown")) { return "Check last bolus"; }
+        // On a pump with no screen the press opens the review (Nav.pressBolusAt).
+        if (reason.equals("outcomeUnknown")) { return Status.unknownReviewable() ? REVIEW_LABEL : "Check last bolus"; }
+        if (reason.equals("remoteBolusNotOffered")) { return "Bolus on the phone"; }
         if (reason.equals("deliveryLocked")) { return "Delivery locked"; }
         if (reason.equals("noStatus")) { return "Waiting for phone"; }
         return "Unavailable";
@@ -438,6 +458,7 @@ module BolusFlow {
         }
         _armedConfirmed = [];
         _armedSplit = splitFor(_armedDecline ? null : _armedGlucose);
+        _armedExtended = null;
         return true;
     }
 
@@ -516,7 +537,128 @@ module BolusFlow {
         _armedConfirmed = _confirm;
         _armedChoice = _sentChoice;
         _armedSplit = splitFor(_armedDecline ? null : _armedGlucose);
+        // The same split again, or nothing: one the rules no longer give from what the watch shows now isn't
+        // confirmed from here.
+        _armedExtended = null;
+        var ext = Wire.obj(p, "extended");
+        if (ext != null) {
+            var pct = Wire.int(ext, "nowPercent", 0, 100);
+            var dur = Wire.int(ext, "durationSec", 0, Status.MAX_EXTENDED_SEC);
+            var nowMU = Wire.int(ext, "nowMU", 0, Wire.MAX_MU);
+            var laterMU = Wire.int(ext, "laterMU", 0, Wire.MAX_MU);
+            if (pct == null || dur == null || nowMU == null || laterMU == null) {
+                _armedAt = 0;
+                return false;
+            }
+            var plan = extendPlan(pct, dur);
+            if (plan == null || plan[0] != nowMU || plan[1] != laterMU) {
+                _armedAt = 0;
+                return false;
+            }
+            _armedExtended = [pct, dur, nowMU, laterMU];
+        }
         return true;
+    }
+
+    // MARK: An extended bolus
+
+    // The food's share of the armed dose, milliunits: what an extended bolus spreads, the correction always going
+    // now. A dose dialed in units is all food, as on the phone. A calculator dose's is its split's (the dose less
+    // the correction, as the phone splits it); one with no food entered, or whose split isn't known, isn't
+    // extended from the watch, so a correction is never spread.
+    function armedFood() as Lang.Number? {
+        if (_armedMode.equals("units")) { return _armedMU; }
+        var split = _armedSplit;
+        var entered = _armedInsulin ? _armedFoodMU : _armedCarbs;
+        if (split == null || entered <= 0) { return null; }
+        return split[0];
+    }
+
+    // What the status offers, [stepMU, longestSec], or null when the pump takes no extended bolus from the watch.
+    function extendedOffer() as Lang.Array<Lang.Number>? {
+        var o = Status.extendedOffer();
+        if (o == null) { return null; }
+        var step = Wire.int(o, "stepMU", 1, Wire.MAX_MU);
+        var longest = Wire.int(o, "longestSec", 0, Status.MAX_EXTENDED_SEC);
+        return (step == null || longest == null) ? null : [step, longest];
+    }
+
+    // The choice the extended screen starts from, [percent, durationSec]: the armed one, else half now over 2
+    // hours or the nearest that fits; null when none does, and the screen isn't offered.
+    function extendStart() as Lang.Array<Lang.Number>? {
+        var ext = _armedExtended;
+        if (ext != null) { return [ext[0], ext[1]]; }
+        var offer = extendedOffer();
+        var food = armedFood();
+        if (offer == null || food == null || _armedAt == 0) { return null; }
+        return Extended.initial(_armedMU, food, offer[0], offer[1]);
+    }
+
+    function canExtend() as Lang.Boolean { return extendStart() != null; }
+
+    // [nowMU, laterMU] for a choice on the armed dose, or null when it doesn't fit.
+    function extendPlan(percent as Lang.Number, durationSec as Lang.Number) as Lang.Array<Lang.Number>? {
+        var offer = extendedOffer();
+        var food = armedFood();
+        if (offer == null || food == null) { return null; }
+        return Extended.plan(_armedMU, food, percent, durationSec, offer[0], offer[1]);
+    }
+
+    // The shares and durations the extended screen steps through for the armed dose.
+    function extendPercents(durationSec as Lang.Number) as Lang.Array<Lang.Number> {
+        var offer = extendedOffer();
+        var food = armedFood();
+        if (offer == null || food == null) { return [] as Lang.Array<Lang.Number>; }
+        return Extended.percents(_armedMU, food, durationSec, offer[0], offer[1]);
+    }
+
+    function extendDurations(percent as Lang.Number) as Lang.Array<Lang.Number> {
+        var offer = extendedOffer();
+        var food = armedFood();
+        var s = (offer != null && food != null) ? Extended.split(_armedMU, food, percent, offer[0]) : null;
+        if (offer == null || s == null) { return [] as Lang.Array<Lang.Number>; }
+        return Extended.durations(s[1], offer[1]);
+    }
+
+    // Takes the choice for the armed dose: the confirm screen shows its split, and 1 → 2 → 3 sends it. That is the
+    // second look, so the confirm's two minutes start again. False, changing nothing, when it doesn't fit.
+    function extend(percent as Lang.Number, durationSec as Lang.Number, now as Lang.Number) as Lang.Boolean {
+        var s = extendPlan(percent, durationSec);
+        // A confirm already past its two minutes isn't brought back: the dose is started over, as any expired one.
+        if (s == null || _armedAt == 0 || now - _armedAt > ARM_SEC || now < _armedAt) { return false; }
+        _armedExtended = [percent, durationSec, s[0], s[1]];
+        _armedAt = now;
+        return true;
+    }
+
+    // All of it now again.
+    function clearExtended() as Void { _armedExtended = null; }
+
+    function armedExtended() as Lang.Array<Lang.Number>? { return _armedExtended; }
+
+    // The extended split the open request asked for, [laterMU, durationSec], or null for one all now.
+    function requestExtended() as Lang.Array<Lang.Number>? {
+        var msg = _msg;
+        if (msg == null) { return null; }
+        var e = Wire.obj(Wire.payload(msg), "extended");
+        if (e == null) { return null; }
+        var later = Wire.int(e, "laterMU", 0, Wire.MAX_MU);
+        var dur = Wire.int(e, "durationSec", 0, Status.MAX_EXTENDED_SEC);
+        return (later == null || dur == null) ? null : [later, dur];
+    }
+
+    // How long the extended bolus the status shows going has left, in words ("1h 20m left"), or null: none, or
+    // not extended, or its end not known.
+    function extendedLeft(now as Lang.Number) as Lang.String? {
+        var a = Status.activeBolus();
+        if (a == null) { return null; }
+        var e = a["extended"];
+        var started = Wire.int(a, "startedAt", Wire.EPOCH_MIN, Wire.EPOCH_MAX);
+        if (!(e instanceof Lang.Dictionary) || started == null) { return null; }
+        var dur = Wire.int(e, "durationSec", 0, Status.MAX_EXTENDED_SEC);
+        if (dur == null) { return null; }
+        var left = started + dur - Status.phoneNow(now);
+        return left > 0 ? Display.duration(left) + " left" : null;
     }
 
     function armedConfirmed() as Lang.Array { return _armedConfirmed; }
@@ -528,7 +670,9 @@ module BolusFlow {
     function armBlock(now as Lang.Number) as Lang.String? {
         if (_armedAt == 0 || _armedMU < Calculator.STEP_MU) { return "expired"; }
         if (!Prefs.bolusEnabled() || Prefs.readOnly()) { return "off"; }
-        if (busy()) { return "busy"; }
+        // This watch's own extended bolus in its later part doesn't hold a bolus the phone allows beside it, the same
+        // exception the bolus button makes (startBlock).
+        if (busy() && !alongsideLaterPart()) { return "busy"; }
         if (!Link.phoneLive(now)) { return "phone"; }
         if (!Status.canBolus()) { return "blocked"; }
         if (now - _armedAt > ARM_SEC) { return "expired"; }
@@ -540,6 +684,12 @@ module BolusFlow {
         if (_armedMode.equals("carbs") && _armedDecline) {
             var g = offeredGlucose(now);
             if (g == null || g != _armedGlucose) { return "changed"; }
+        }
+        // The split the user saw is the one sent, or nothing: the offer went, or the rules give another now.
+        var ext = _armedExtended;
+        if (ext != null) {
+            var s = extendPlan(ext[0], ext[1]);
+            if (s == null || s[0] != ext[2] || s[1] != ext[3]) { return "changed"; }
         }
         return null;
     }
@@ -584,6 +734,7 @@ module BolusFlow {
             ? Wire.bolusUnits(id, stamp, _armedMU, _armedConfirmed)
             : Wire.bolusCalculator(id, stamp, _armedInsulin ? null : _armedCarbs, _armedInsulin ? _armedFoodMU : null,
                                    _armedMU, _armedGlucose, _armedIncludeStale, _armedConfirmed, _armedDecline);
+        msg = Wire.withNoScreenPump(Wire.withExtended(msg, _armedExtended));
         _id = id;
         _sentChoice = _armedChoice;
         _sentAt = now;
@@ -598,6 +749,7 @@ module BolusFlow {
         _confirm = [];
         _armedAt = 0;
         _armedConfirmed = [];
+        _armedExtended = null;
         if (Link.transmit(msg, new BolusListener(), now)) {
             Link.asked(now);
             _state = "sending";
@@ -637,7 +789,9 @@ module BolusFlow {
         if (quiet && now - _sentAt > NO_ANSWER_SEC) {
             _state = "noAnswer";
             _changedAt = now;
-            _text = "No answer from the phone. Check the pump before dosing again.";
+            _text = Status.noPumpScreen()
+                ? "No answer from the phone. Check the last bolus in faBolus before dosing again."
+                : "No answer from the phone. Check the pump before dosing again.";
             save();
             return true;
         }
@@ -715,6 +869,13 @@ module BolusFlow {
     // The same, on the main screen's Cancel button, which has two short lines for it: what's known (the
     // bolus isn't stopped), not "no answer", which beside "Delivering" reads as if the bolus had none.
     const CANCEL_HINT_SHORT = "Not stopped yet. Use the pump";
+    // On a pump with no screen nothing is stopped on the pump: the phone keeps asking it, as its own words say.
+    const CANCEL_HINT_PHONE = "No answer yet. The phone is still asking it to stop.";
+    const CANCEL_HINT_SHORT_PHONE = "Not stopped yet. Still asking";
+    function cancelHint() as Lang.String { return Status.noPumpScreen() ? CANCEL_HINT_PHONE : CANCEL_HINT; }
+    function cancelHintShort() as Lang.String {
+        return Status.noPumpScreen() ? CANCEL_HINT_SHORT_PHONE : CANCEL_HINT_SHORT;
+    }
     function cancelSlow(now as Lang.Number) as Lang.Boolean {
         return cancelling(now) && now - _cancelAt >= CANCEL_SLOW_SEC;
     }
@@ -724,7 +885,12 @@ module BolusFlow {
 
     // The request the next poll names, so the phone sends its outcome again.
     function awaitingId(now as Lang.Number) as Lang.String? {
-        if (!open() || now - _sentAt > AWAIT_MAX_SEC) { return null; }
+        // An extended bolus goes for its duration more: it's still asked about, so its quiet isn't taken for
+        // the phone having lost it.
+        var max = AWAIT_MAX_SEC;
+        var ext = requestExtended();
+        if (ext != null) { max += ext[1]; }
+        if (!open() || now - _sentAt > max) { return null; }
         return _id;
     }
 
@@ -733,7 +899,29 @@ module BolusFlow {
     // bolus. Whether that status is old is said on the button (activeBolusOld), and a press then says the
     // cancel may not arrive.
     function canCancel() as Lang.Boolean {
-        return Status.activeBolus() != null || busy();
+        return Status.activeBolus() != null || busy() || Status.laterPart() != null || mayBeRunning();
+    }
+
+    // On a pump with no screen nothing else can stop a bolus, so Cancel is offered whenever the phone blocks a new
+    // one for a bolus that may be going (in progress, its outcome unknown, or its record not safe), as the phone's
+    // own screen offers it. A cancel with nothing running changes nothing.
+    function mayBeRunning() as Lang.Boolean {
+        if (!Status.noPumpScreen()) { return false; }
+        var r = Status.blockReason();
+        return r != null && (r.equals("bolusInProgress") || r.equals("outcomeUnknown") || r.equals("deliveryLocked"));
+    }
+
+    // This watch's own extended bolus is in its later part and the phone says a bolus may start beside it (a pump
+    // that allows it): the request going doesn't hold the button. The phone decides; the watch only stops holding.
+    function alongsideLaterPart() as Lang.Boolean {
+        return _state.equals("delivering") && requestExtended() != null && Status.canBolus();
+    }
+
+    // The bolus button is two: start (Bolus, or the review) beside Cancel, on a touch watch, when both apply: a
+    // bolus may start beside a later part, or an unknown outcome on a pump with no screen is both reviewed and
+    // cancellable. A button watch keeps one button, Cancel first.
+    function splitButton(now as Lang.Number) as Lang.Boolean {
+        return Nav.isTouch() && canCancel() && (canStart(now) || reviewOffered(now));
     }
 
     // The bolus the status shows going was last confirmed long ago, and the phone hasn't answered since: it
@@ -750,15 +938,23 @@ module BolusFlow {
     // The warning a press of Cancel gives, or null for one that went to a phone that's answering. A cancel
     // that may not reach the phone says so and points to the pump; it never looks done.
     function cancelWarning(sent as Lang.Boolean, now as Lang.Number) as Lang.String? {
-        if (!sent) { return CANCEL_NOT_SENT; }
-        return Link.phoneLive(now) ? null : "May not reach phone. Stop it on the pump";
+        if (!sent) { return cancelNotSent(); }
+        if (Link.phoneLive(now)) { return null; }
+        return Status.noPumpScreen() ? "May not reach phone. Cancel in faBolus" : "May not reach phone. Stop it on the pump";
     }
 
     const CANCEL_NOT_SENT = "Cancel not sent. Stop it on the pump";
+    // A pump with no screen is stopped from faBolus on the phone.
+    const CANCEL_NOT_SENT_PHONE = "Cancel not sent. Cancel in faBolus";
+    function cancelNotSent() as Lang.String { return Status.noPumpScreen() ? CANCEL_NOT_SENT_PHONE : CANCEL_NOT_SENT; }
 
     function cancel(now as Lang.Number) as Lang.Boolean {
         // Never gated, not even on the Bluetooth flag: a cancel that can't go comes back as an error.
-        var sent = Link.hand(Wire.cancel(Link.newRequestId(now), _id),
+        // It names this watch's request only while the phone is sending or delivering it. Named, the phone sends
+        // the cancel to that bolus alone; one settled, or whose outcome is unknown (its bolus may have ended), would
+        // hold every press to it, and the bolus the user sees going (an extended bolus's later part, or one from the
+        // phone) couldn't be stopped. Unnamed, the phone stops a bolus all now first, so this one too if it runs.
+        var sent = Link.hand(Wire.cancel(Link.newRequestId(now), busy() ? _id : null),
                              new SendListener(new Lang.Method(BolusFlow, :cancelFailed), now));
         if (sent) { _cancelAt = now; }
         return sent;
@@ -769,7 +965,7 @@ module BolusFlow {
     function cancelFailed(at as Lang.Number) as Void {
         if (_cancelAt == 0 || _cancelAt != at) { return; }
         _cancelAt = 0;
-        Banner.warn(CANCEL_NOT_SENT);
+        Banner.warn(cancelNotSent());
     }
 
     // Leaving the result screen forgets a settled request.
@@ -878,7 +1074,11 @@ module BolusFlow {
             // No trailing "…": in the chip it reads as text cut off.
             if (_state.equals("sending")) { return ["Sending" + dose, "going"]; }
             if (_state.equals("received") || _state.equals("accepted")) { return ["Starting" + dose, "going"]; }
-            if (_state.equals("delivering")) { return ["Delivering" + dose, "going"]; }
+            if (_state.equals("delivering")) {
+                if (requestExtended() == null) { return ["Delivering" + dose, "going"]; }
+                var left = extendedLeft(now);
+                return ["Extended" + dose + (left != null ? " · " + left : ""), "going"];
+            }
             if (recentlyChanged(now)) {
                 var given = _deliveredMU;
                 if (_state.equals("delivered")) {
@@ -897,6 +1097,12 @@ module BolusFlow {
         var active = Status.activeBolus();
         if (active != null && !activeBolusOld(now)) {
             var amu = Wire.int(active, "requestedMU", 0, Wire.MAX_MU);
+            // An extended bolus goes on for hours after its now part: said, with how long it has left.
+            if (active["extended"] instanceof Lang.Dictionary) {
+                var left = extendedLeft(now);
+                var what = (amu != null) ? "Extended " + Display.units(amu) + " U" : "Extended bolus";
+                return [what + (left != null ? " · " + left : ""), "going"];
+            }
             return [(amu != null) ? "Delivering " + Display.units(amu) + " U" : "Bolus delivering", "going"];
         }
         return null;
@@ -905,7 +1111,7 @@ module BolusFlow {
     // Said on the Cancel button in place of its label, or null: a cancel the pump hasn't answered, or a
     // request going out while the phone can't hear the watch (the cancel won't reach it either).
     function cancelButtonHint(now as Lang.Number) as Lang.String? {
-        if (cancelSlow(now)) { return CANCEL_HINT_SHORT; }
+        if (cancelSlow(now)) { return cancelHintShort(); }
         if (_state.equals("sending") && Link.sayOneWay(now)) { return ONE_WAY_BLOCK; }
         return null;
     }
@@ -914,9 +1120,9 @@ module BolusFlow {
     // A cancel in hand shows on the button ("Cancelling"), as on the main screen; the headline stays what the
     // bolus is doing.
     function headline(now as Lang.Number) as Lang.String {
-        if (_state.equals("sending")) { return "Sending…"; }
-        if (_state.equals("received") || _state.equals("accepted")) { return "Starting…"; }
-        if (_state.equals("delivering")) { return "Delivering…"; }
+        if (_state.equals("sending")) { return "Sending"; }
+        if (_state.equals("received") || _state.equals("accepted")) { return "Starting"; }
+        if (_state.equals("delivering")) { return "Delivering"; }
         if (_state.equals("delivered")) { return "Delivered"; }
         if (_state.equals("stopped")) { return "Stopped"; }
         if (_state.equals("refused")) { return "Pump refused"; }

@@ -24,7 +24,8 @@ class BgServiceDelegate extends System.ServiceDelegate {
         // With no phone, the listener's onError ends the service.
         Comm.registerForPhoneAppMessages(method(:onPhoneMessage));
         try {
-            Comm.transmit(Wire.poll(Prefs.revision(), null, false, false, false) as Comm.TransmitType, null, new BgListener());
+            var poll = Wire.withNoScreenPump(Wire.poll(Prefs.revision(), null, false, false, false));
+            Comm.transmit(poll as Comm.TransmitType, null, new BgListener());
         } catch (e) {
             Background.exit(null);
         }

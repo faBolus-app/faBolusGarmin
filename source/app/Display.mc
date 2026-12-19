@@ -43,6 +43,15 @@ module Display {
         return (mU.toFloat() / 1000.0).format("%.2f");
     }
 
+    // A duration in words: "45 min", "2h", "1h 30m".
+    function duration(seconds as Lang.Number) as Lang.String {
+        var m = (seconds + 59) / 60;
+        if (m < 60) { return m.toString() + " min"; }
+        var h = m / 60;
+        var mm = m % 60;
+        return (mm == 0) ? h.toString() + "h" : h.toString() + "h " + mm.toString() + "m";
+    }
+
     // "now", "3 min ago", "1h 4m ago", "3d ago"; "" for an unknown age.
     function ago(seconds as Lang.Number?) as Lang.String {
         if (seconds == null) { return ""; }

@@ -24,7 +24,10 @@ module Wire {
         // From a newer phone app.
         NEWER = 8,
         // Version 2, but a kind the phone doesn't send or a payload that isn't an object.
-        MALFORMED = 9
+        MALFORMED = 9,
+        // The review of an unknown outcome, and the answer to clearing it.
+        UNKNOWN_REVIEW = 10,
+        CLEAR_UNKNOWN_RESULT = 11
     }
 
     // Every kind version 1 had, so a message from the old phone app is recognized rather than ignored.
@@ -51,6 +54,8 @@ module Wire {
         if (kind.equals("bolusOutcome")) { return OUTCOME; }
         if (kind.equals("dismissResult")) { return DISMISS_RESULT; }
         if (kind.equals("incompatible")) { return INCOMPATIBLE; }
+        if (kind.equals("unknownReview")) { return UNKNOWN_REVIEW; }
+        if (kind.equals("clearUnknownResult")) { return CLEAR_UNKNOWN_RESULT; }
         return MALFORMED;
     }
 
@@ -167,6 +172,16 @@ module Wire {
         return { "version" => VERSION, "kind" => "poll", "payload" => body };
     }
 
+    // This app handles a pump with no screen of its own: its words point to faBolus, and it reviews and clears an
+    // unknown outcome. Every poll and bolus request says so; the phone refuses such a pump to an app that doesn't,
+    // and a phone from before it ignores the field.
+    (:background)
+    function withNoScreenPump(msg as Lang.Dictionary) as Lang.Dictionary {
+        var body = msg["payload"] as Lang.Dictionary;
+        body["noScreenPump"] = true;
+        return msg;
+    }
+
     // What the phone may ask the user to confirm before a dose goes (a refused outcome's `confirm`), and a
     // new request names once they went on (`confirmed`). The phone matches each by its kind alone, so each
     // goes back as the kind it was asked as: "bolusLimitsNotChecked" (the pump's hourly count couldn't be
@@ -210,6 +225,26 @@ module Wire {
         if (confirmed.size() > 0) { body["confirmed"] = confirmed; }
         if (declineCorrection) { body["declineCorrection"] = true; }
         return envelope("bolus", body);
+    }
+
+    // A bolus request with the extended split the user confirmed, [percent now, durationSec, nowMU, laterMU]; the
+    // request as it is for one all now. The phone sends the offer (status bolus.extended) only when it reads this.
+    function withExtended(msg as Lang.Dictionary, ext as Lang.Array<Lang.Number>?) as Lang.Dictionary {
+        if (ext == null) { return msg; }
+        payload(msg)["extended"] = {
+            "nowPercent" => ext[0], "durationSec" => ext[1], "nowMU" => ext[2], "laterMU" => ext[3]
+        };
+        return msg;
+    }
+
+    // Asks the phone to review the unknown outcomes blocking a bolus, beside a fresh read of the pump.
+    function reviewUnknown(requestId as Lang.String) as Lang.Dictionary {
+        return envelope("reviewUnknown", { "requestId" => requestId });
+    }
+
+    // Clears the unknown outcomes the review `reviewId` showed.
+    function clearUnknown(requestId as Lang.String, reviewId as Lang.String) as Lang.Dictionary {
+        return envelope("clearUnknown", { "requestId" => requestId, "reviewId" => reviewId });
     }
 
     // The confirmation tokens in a list, each once, or null when any isn't one.

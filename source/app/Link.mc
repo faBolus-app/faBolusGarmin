@@ -212,8 +212,8 @@ module Link {
         // While the asks add up to a one-way link the poll asks for the chart too, so a link that's back
         // proves it with the answer rather than wait for the next bolus.
         var askHistory = _wantHistory || _asks >= ONE_WAY_ASKS;
-        var msg = Wire.poll(Prefs.revision(), BolusFlow.awaitingId(now), askHistory, _wantFreshGlucose,
-                            _userActed);
+        var msg = Wire.withNoScreenPump(Wire.poll(Prefs.revision(), BolusFlow.awaitingId(now), askHistory,
+                                                  _wantFreshGlucose, _userActed));
         _pollSentAt = now;
         var sent = hand(msg, new SendListener(new Lang.Method(Link, :pollFailed), now));
         if (sent) {

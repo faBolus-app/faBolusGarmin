@@ -395,7 +395,7 @@ class AlertCardDelegate extends FaDelegate {
 
     static function clearNote(sent as Lang.Boolean, fromList as Lang.Boolean) as Lang.String? {
         if (fromList) { return null; }
-        return sent ? "Clearing on pump…" : "Phone not connected — not cleared";
+        return sent ? "Clearing on pump" : "Phone not connected — not cleared";
     }
 
     private function close() as Lang.Boolean {

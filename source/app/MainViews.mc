@@ -75,7 +75,9 @@ class MainDelegate extends FaDelegate {
     function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
-        if (Nav.inRect(c[0], c[1], MainView.buttonRect(size[0], size[1]))) { return press(); }
+        var r = MainView.buttonRect(size[0], size[1]);
+        if (_showBolus && Screens.tapSplit(c[0], c[1], r)) { return true; }
+        if (Nav.inRect(c[0], c[1], r)) { return press(); }
         // Taps elsewhere are swallowed, so a stray touch doesn't open the bolus.
         return true;
     }
@@ -116,7 +118,9 @@ class BolusOnlyDelegate extends FaDelegate {
     function tap(evt as Ui.ClickEvent) as Lang.Boolean {
         var c = evt.getCoordinates();
         var size = Nav.screenSize();
-        if (Nav.inRect(c[0], c[1], BolusOnlyView.buttonRect(size[0], size[1]))) { Nav.pressBolus(); }
+        var r = BolusOnlyView.buttonRect(size[0], size[1]);
+        if (Screens.tapSplit(c[0], c[1], r)) { return true; }
+        if (Nav.inRect(c[0], c[1], r)) { Nav.pressBolus(); }
         return true;
     }
     function select() as Lang.Boolean {
@@ -182,8 +186,56 @@ module Screens {
     // The bolus button: Cancel while a bolus can be cancelled, Bolus when one may start, and otherwise a
     // disabled button that says why (below it, the round screen has no room for a reason). Read-only shows
     // no Bolus button at all.
+    // The split button's halves: start on the left, Cancel on the right, with a gap so a finger can't land on both.
+    // The pair is wider than the single button, as far as the round screen allows at the main screen's button
+    // (its bottom corners stay inside the circle), so each word keeps a margin in its half at the same font.
+    function splitHalves(r as Lang.Array<Lang.Numeric>) as Lang.Array<Lang.Array<Lang.Numeric>> {
+        var wide = r[2] * 1.17;
+        var x = r[0] - (wide - r[2]) / 2;
+        var gap = wide * 0.04;
+        var half = (wide - gap) / 2;
+        return [[x, r[1], half, r[3]], [x + half + gap, r[1], half, r[3]]];
+    }
+
+    // A tap on a split button: its half acts. False when the button isn't split, or the tap is on neither half.
+    function tapSplit(x as Lang.Numeric, y as Lang.Numeric, r as Lang.Array<Lang.Numeric>) as Lang.Boolean {
+        var now = Status.now();
+        if (!BolusFlow.splitButton(now)) { return false; }
+        var halves = splitHalves(r);
+        if (Nav.inRect(x, y, halves[0])) {
+            Nav.pressStartAt(now);
+        } else if (Nav.inRect(x, y, halves[1])) {
+            Nav.pressCancel(now);
+        } else {
+            return false;
+        }
+        Ui.requestUpdate();
+        return true;
+    }
+
+    // Start (Bolus, or Review for an unknown outcome) beside Cancel.
+    function drawSplitButton(dc as Gfx.Dc, r as Lang.Array<Lang.Numeric>, now as Lang.Number) as Void {
+        var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
+        var halves = splitHalves(r);
+        var review = BolusFlow.reviewOffered(now);
+        var left = halves[0];
+        var right = halves[1];
+        dc.setColor(review ? 0xB05A00 : 0x5C6BE6, Gfx.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(left[0], left[1], left[2], left[3], 12);
+        dc.setColor(Gfx.COLOR_RED, Gfx.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(right[0], right[1], right[2], right[3], 12);
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(left[0] + left[2] / 2, left[1] + left[3] / 2, Gfx.FONT_TINY, review ? "Review" : "Bolus", vc);
+        // Half a button holds one short word: a cancel in hand shows on the line above, and a press sends again.
+        dc.drawText(right[0] + right[2] / 2, right[1] + right[3] / 2, Gfx.FONT_TINY, "Cancel", vc);
+    }
+
     function drawBolusButton(dc as Gfx.Dc, r as Lang.Array<Lang.Numeric>, now as Lang.Number,
                              font as Gfx.FontType) as Void {
+        if (BolusFlow.splitButton(now)) {
+            drawSplitButton(dc, r, now);
+            return;
+        }
         var cx = r[0] + r[2] / 2;
         var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
         var fill = Gfx.COLOR_DK_GRAY;
@@ -205,6 +257,10 @@ module Screens {
             why = BolusFlow.startBlock(now);
             if (why == null) {
                 fill = 0x5C6BE6;
+                labelColor = Gfx.COLOR_WHITE;
+            } else if (BolusFlow.reviewOffered(now)) {
+                // Not a dead end: a press opens the review.
+                fill = 0xB05A00;
                 labelColor = Gfx.COLOR_WHITE;
             } else {
                 // A press asked the phone: what came of it, until the phone answers, in a dim Bolus blue.

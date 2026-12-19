@@ -51,7 +51,10 @@ module Inbound {
         Link.speaksVersion2();
         var p = Wire.payload(data);
         // A dismiss result carries no sentAt either.
-        if (kind == Wire.HISTORY || kind == Wire.OUTCOME) { Link.heardAt(sentTime(p, now), now); }
+        if (kind == Wire.HISTORY || kind == Wire.OUTCOME || kind == Wire.UNKNOWN_REVIEW
+            || kind == Wire.CLEAR_UNKNOWN_RESULT) {
+            Link.heardAt(sentTime(p, now), now);
+        }
         if (kind == Wire.HISTORY) {
             // An answer to the watch's ask, whether or not it reads.
             Link.historyArrived();
@@ -60,6 +63,10 @@ module Inbound {
             BolusFlow.onOutcome(p, now);
         } else if (kind == Wire.DISMISS_RESULT) {
             Alerts.onDismissResult(p, now);
+        } else if (kind == Wire.UNKNOWN_REVIEW) {
+            Review.onReview(p, now);
+        } else if (kind == Wire.CLEAR_UNKNOWN_RESULT) {
+            Review.onClearResult(p, now);
         }
         return kind;
     }

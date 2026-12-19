@@ -40,7 +40,7 @@ module OneWayLinkTest {
         Test.assert(!Link.oneWay(NOW + 44));
         statusAt(NOW + 45);
         Test.assert(Link.oneWay(NOW + 45));
-        Support.eq(BolusFlow.headline(NOW + 45), "Sending…");
+        Support.eq(BolusFlow.headline(NOW + 45), "Sending");
         Support.eq(BolusFlow.oneWayHint(NOW + 45), "Phone can't hear the watch. Restart the watch.");
         Support.eq(BolusFlow.startBlock(NOW + 45), BolusFlow.ONE_WAY_BLOCK);
         Controller.phoneDataAt(Support.message("bolusOutcome", Support.outcome(id, "received")), NOW + 46);
