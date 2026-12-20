@@ -300,7 +300,8 @@ module Alerts {
         var id = Link.newRoutineId(now);
         var sent = Link.transmit(Wire.dismiss(id, alertId), new SendListener(new Lang.Method(Alerts, :sendFailed), id), now);
         _dismissId = sent ? id : null;
-        _dismissNote = sent ? "Clearing" : "Phone not connected — not cleared";
+        // One line at the foot of the round Alerts screen, so short.
+        _dismissNote = sent ? (Status.noPumpScreen() ? "Dismissing" : "Clearing") : "Not sent: no phone";
         return sent;
     }
 
@@ -327,13 +328,14 @@ module Alerts {
             }
             _dismissNote = null;
         } else if (result.equals("refused")) {
-            _dismissNote = "Pump didn't clear it";
+            _dismissNote = Status.noPumpScreen() ? "Pump refused it" : "Pump didn't clear it";
         } else if (result.equals("unsupported")) {
-            _dismissNote = "Clear it on the pump";
+            // A pump with no screen has nowhere else to clear it, as the phone says it.
+            _dismissNote = Status.noPumpScreen() ? "Can't clear it yet" : "Clear it on the pump";
         } else if (result.equals("notFound")) {
             _dismissNote = null;
         } else {
-            _dismissNote = "No answer from pump";
+            _dismissNote = "Pump didn't answer";
         }
         return true;
     }

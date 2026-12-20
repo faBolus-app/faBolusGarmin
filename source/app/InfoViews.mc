@@ -306,10 +306,11 @@ class DetailsView extends FaView {
         var max = Status.field("calculator", "maxBolusMU");
         if (id.equals("maxBolus")) { return "Max bolus: " + ((max != null) ? Display.units(max) + " U" + mark("calculator", now) : "--"); }
         if (id.equals("maxBasal")) {
-            var maxBasal = Status.field("maxBasal", "mUPerHour");
-            if (maxBasal == null || maxBasal <= 0) { return null; }
+            // A suspension needs no maximum to say, so it shows on a pump whose maximum isn't read.
             if (Status.basalSuspended()) { return "Basal: suspended" + mark("basal", now); }
             if (Status.basalIQSuspended()) { return "Basal: Basal-IQ suspended" + mark("basal", now); }
+            var maxBasal = Status.field("maxBasal", "mUPerHour");
+            if (maxBasal == null || maxBasal <= 0) { return null; }
             var rate = Status.field("basal", "mUPerHour");
             if (rate == null) { return null; }
             var pct = (rate * 100 + maxBasal / 2) / maxBasal;

@@ -46,7 +46,8 @@ class AlertsListView extends FaView {
         }
         var note = Alerts.note();
         dc.setColor(note != null ? Gfx.COLOR_ORANGE : Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.90, Gfx.FONT_XTINY,
+        // Low enough to clear a fourth row, where the round screen is narrow: every note is one short line.
+        dc.drawText(cx, h * 0.875, Gfx.FONT_XTINY,
                     (note != null) ? note : (Nav.isTouch() ? "tap an alert" : "START: top alert"), vc);
     }
 }
@@ -79,18 +80,19 @@ class AlertsListDelegate extends FaDelegate {
     function previousPage() as Lang.Boolean { return Nav.goPrev("alerts"); }
 }
 
-// An alert's card: what it is, in its severity's colour, and what it says. One the pump lets a remote clear
-// has a "Clear on pump" button, the one dismiss path: a tap beside it does nothing, and BACK or a swipe closes
-// the card without clearing. A card with no button closes on a tap. The alert stays
-// listed until the pump confirms it cleared. Once the phone's status no longer lists it (cleared on the pump
-// or the phone), the card says "Cleared" and closes itself (`Nav.closeClearedAlert`). The missed-meal alert
-// offers Bolus and Dismiss instead of Clear: a Bolus button, and a swipe or BACK dismisses it. A tap beside the
-// button does nothing there, so the one tap that acts is the button's. An alert repeating on the phone until
-// acknowledged must be answered: its card closes only by its button, Clear on pump where the watch may clear it,
-// else Acknowledge, which stops the phone's repeat and alarm (the alert stays listed while it holds). Nothing
-// else closes it, short of the alert clearing; the button always does, even with the phone out of reach. The
-// bolus's Cancel is never behind it: while a bolus goes or may start, or over a bolus being entered or its request
-// screen, BACK or a swipe closes it too, sending nothing, and the alert stays listed and repeating on the phone.
+// An alert's card: what it is, in its severity's colour, and what it says. One the pump lets a remote clear has
+// a "Clear on pump" button ("Dismiss" on a pump with no screen), the one dismiss path: a tap beside it does
+// nothing, and BACK or a swipe closes the card without clearing. A card with no button closes on a tap. The
+// alert stays listed until the pump confirms it cleared. Once the phone's status no longer lists it (cleared on
+// the pump or the phone), the card says "Cleared" and closes itself (`Nav.closeClearedAlert`). The missed-meal
+// alert offers Bolus and Dismiss instead of Clear: a Bolus button, and a swipe or BACK dismisses it. A tap
+// beside the button does nothing there, so the one tap that acts is the button's. An alert repeating on the
+// phone until acknowledged must be answered: its card closes only by its button, Clear on pump where the watch
+// may clear it, else Acknowledge, which stops the phone's repeat and alarm (the alert stays listed while it
+// holds). Nothing else closes it, short of the alert clearing; the button always does, even with the phone out
+// of reach. The bolus's Cancel is never behind it: while a bolus goes or may start, or over a bolus being
+// entered or its request screen, BACK or a swipe closes it too, sending nothing, and the alert stays listed and
+// repeating on the phone.
 class AlertNoticeView extends FaView {
     private var _alert as Lang.Dictionary;
     // Opened from the Alerts screen, which it closes back to, rather than come up over another screen.
@@ -260,7 +262,14 @@ class AlertNoticeView extends FaView {
             dc.drawText(cx, bodyTop + bodyH / 2, Gfx.FONT_XTINY,
                         Gfx.fitTextToArea(body, Gfx.FONT_XTINY, w * 0.80, bodyH, true), vc);
         }
-        if (clear) { drawButton(dc, "Clear on pump", "START: clear on pump"); }
+        // A pump with no screen: the phone's Dismiss, as Tandem's Mobi app words it.
+        if (clear) {
+            if (Status.noPumpScreen()) {
+                drawButton(dc, "Dismiss", "START: dismiss");
+            } else {
+                drawButton(dc, "Clear on pump", "START: clear on pump");
+            }
+        }
         if (ack) { drawButton(dc, "Acknowledge", "START: acknowledge"); }
         if (bolus) { drawButton(dc, "Bolus", "START: bolus"); }
         // One that must be answered, over a bolus: BACK or a swipe goes back to the bolus and its Cancel.
@@ -395,7 +404,8 @@ class AlertCardDelegate extends FaDelegate {
 
     static function clearNote(sent as Lang.Boolean, fromList as Lang.Boolean) as Lang.String? {
         if (fromList) { return null; }
-        return sent ? "Clearing on pump" : "Phone not connected — not cleared";
+        if (!sent) { return Status.noPumpScreen() ? "Phone not connected — not dismissed" : "Phone not connected — not cleared"; }
+        return Status.noPumpScreen() ? "Dismissing" : "Clearing on pump";
     }
 
     private function close() as Lang.Boolean {

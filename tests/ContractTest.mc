@@ -20,6 +20,41 @@ module ContractTest {
         return true;
     }
 
+    // A suspended pump says so on either pump, marked old once the read is, and in the Basal row even where the
+    // pump's maximum isn't read. The bolus button says it in place of a ready Bolus; where the button says
+    // something else (a Cancel) or there's none, a chip does. Basal-IQ's stop is not a suspension.
+    (:test)
+    function aSuspendedPumpSaysSo(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        var p = Support.status({ "basal" => { "suspended" => true, "at" => NOW - 60 } });
+        p.remove("maxBasal");
+        Test.assert(Status.accept(p, NOW));
+        Support.eq(Screens.suspendedText(NOW, false), "Pump suspended");
+        Support.eq(Screens.suspendedOnButton(NOW), "Suspended");
+        Support.eq(Screens.suspendedChip(NOW, true), null);
+        Support.eq(Screens.suspendedChip(NOW, false), "Pump suspended");
+        // The pump refuses it, but the watch doesn't block it: the entry opens and says so.
+        Support.eq(BolusFlow.startBlock(NOW), null);
+        Support.eq(DetailsView.row("maxBasal", NOW), "Basal: suspended");
+        var old = NOW + Prefs.pumpStatusStaleSeconds();
+        Support.eq(Screens.suspendedText(old, false), "Pump suspended (old)");
+        Support.eq(Screens.suspendedText(old, true), "Suspended (old)");
+        Test.assert(Status.accept(Support.status({ "basal" => { "suspended" => true, "at" => NOW - 60 }, "pumpScreen" => false }),
+                                  NOW + 1));
+        Support.eq(Screens.suspendedText(NOW + 1, false), "Pump suspended");
+        // A bolus going (as the status says, though a suspension stops it): the button is its Cancel.
+        var delivering = Support.payloadOf(Rez.JsonData.fixture_status_delivering);
+        Test.assert(Status.accept(delivering, NOW + 2));
+        Test.assert(Status.basalSuspended());
+        Support.eq(Screens.suspendedOnButton(NOW + 2), null);
+        Support.eq(Screens.suspendedChip(NOW + 2, true), "Pump suspended");
+        Test.assert(Status.accept(Support.payloadOf(Rez.JsonData.fixture_status_basal_iq), NOW + 3));
+        Support.eq(Screens.suspendedText(NOW + 3, false), null);
+        Test.assert(Status.accept(Support.payloadOf(Rez.JsonData.fixture_status), NOW + 4));
+        Support.eq(Screens.suspendedText(NOW + 4, false), null);
+        return true;
+    }
+
     // Basal-IQ's stop shows as its own, never as the pump's suspension, and a session with no calibration
     // leaves that row out.
     (:test)

@@ -356,4 +356,31 @@ module MobiRemoteTest {
         Support.eq(BolusFlow.cancelWarning(true, NOW + 600), "May not reach phone. Cancel in faBolus");
         return true;
     }
+
+    // Clearing an alert on a pump with no screen is the phone's Dismiss, and one it can't clear is never sent to
+    // the pump; a t:slim's words stay as they were.
+    (:test)
+    function aClearSaysDismissOnAPumpWithNoScreen(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Support.eq(AlertCardDelegate.clearNote(true, false), "Clearing on pump");
+        Test.assert(Alerts.dismiss("pump.alert.2", NOW));
+        Support.eq(Alerts.note(), "Clearing");
+        Test.assert(Alerts.onDismissResult({ "requestId" => Alerts._dismissId as Lang.String, "alertId" => "pump.alert.2",
+                                             "result" => "unsupported" }, NOW + 1));
+        Support.eq(Alerts.note(), "Clear it on the pump");
+
+        Test.assert(Status.accept(Support.status({ "pumpScreen" => false }), NOW + 2));
+        Support.eq(AlertCardDelegate.clearNote(true, false), "Dismissing");
+        Support.eq(AlertCardDelegate.clearNote(false, false), "Phone not connected — not dismissed");
+        Test.assert(Alerts.dismiss("pump.alert.2", NOW + 2));
+        Support.eq(Alerts.note(), "Dismissing");
+        Test.assert(Alerts.onDismissResult({ "requestId" => Alerts._dismissId as Lang.String, "alertId" => "pump.alert.2",
+                                             "result" => "unsupported" }, NOW + 3));
+        Support.eq(Alerts.note(), "Can't clear it yet");
+        Test.assert(Alerts.dismiss("pump.alert.2", NOW + 4));
+        Test.assert(Alerts.onDismissResult({ "requestId" => Alerts._dismissId as Lang.String, "alertId" => "pump.alert.2",
+                                             "result" => "refused" }, NOW + 5));
+        Support.eq(Alerts.note(), "Pump refused it");
+        return true;
+    }
 }
