@@ -61,6 +61,16 @@ class BolusEntryView extends BolusFlowView {
     static function plusCenter(w as Lang.Number, h as Lang.Number) as Lang.Array<Lang.Numeric> { return [w * 0.83, h * 0.45]; }
     static function stepRadius(w as Lang.Number) as Lang.Numeric { return w * 0.13; }
 
+    // The largest font in which `value` fits the `gap` between the step buttons, with a little room either side:
+    // "45 g" keeps the big digits, and a dose such as "10.00 U" steps down rather than run under a button.
+    static function valueFont(dc as Gfx.Dc, value as Lang.String, gap as Lang.Numeric) as Gfx.FontDefinition {
+        var fonts = [Gfx.FONT_NUMBER_MEDIUM, Gfx.FONT_NUMBER_MILD, Gfx.FONT_LARGE, Gfx.FONT_MEDIUM];
+        for (var i = 0; i < fonts.size() - 1; i++) {
+            if (dc.getTextWidthInPixels(value, fonts[i]) <= gap - 16) { return fonts[i]; }
+        }
+        return fonts[fonts.size() - 1];
+    }
+
     // The line under the value: the units the carbs come to, or why there's no number.
     static function previewLine(now as Lang.Number) as Lang.String {
         var block = BolusFlow.calculatorBlock(now);
@@ -127,7 +137,7 @@ class BolusEntryView extends BolusFlowView {
         dc.setColor(0x8AB4FF, Gfx.COLOR_TRANSPARENT);
         var value = units ? Display.units(BolusFlow.unitsMU) + " U"
             : (carbsOff ? Display.units(BolusFlow.foodMU) + " U" : BolusFlow.carbs.toString() + " g");
-        dc.drawText(cx, h * 0.45, Gfx.FONT_NUMBER_MEDIUM, value, vc);
+        dc.drawText(cx, h * 0.45, valueFont(dc, value, pc[0] - mc[0] - 2 * r), value, vc);
         if (!units) {
             // Why the dose is what it is, under the number, when there's something to say.
             var message = BolusFlow.message(now);
