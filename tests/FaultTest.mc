@@ -561,7 +561,7 @@ module FaultTest {
         Support.eq(Alerts.shown().size(), 2);
         Support.phoneGone();
         Test.assert(!Alerts.dismiss("pump.alert.2", NOW + 2));
-        Support.eq(Alerts.note(), "Phone not connected — not cleared");
+        Support.eq(Alerts.note(), "Not sent: no phone");
         Support.eq(Alerts.shown().size(), 2);
         return true;
     }

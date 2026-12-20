@@ -106,6 +106,13 @@ class BolusEntryView extends BolusFlowView {
         var carbsOff = Status.carbsOff();
         var label = units ? "Units" : (carbsOff ? "Food" : "Carbs");
         dc.drawText(cx, cr[1] + cr[3] / 2, Gfx.FONT_TINY, label + (touch ? " (tap)" : " (MENU)"), vc);
+        // The pump refuses a bolus while suspended. The phone's gate doesn't block one, so the watch doesn't
+        // either: it says so before the dose is sent, between the mode and the number.
+        var suspended = Screens.suspendedText(now, false);
+        if (suspended != null) {
+            dc.setColor(Gfx.COLOR_RED, Gfx.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.285, Gfx.FONT_XTINY, suspended, vc);
+        }
 
         var mc = minusCenter(w, h);
         var pc = plusCenter(w, h);

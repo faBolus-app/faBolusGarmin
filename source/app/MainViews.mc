@@ -46,8 +46,16 @@ class MainView extends FaView {
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 0.475, Gfx.FONT_XTINY, Display.glucoseUnit(Prefs.glucoseUnit()), vc);
         var line = _showBolus ? BolusFlow.screenLine(now) : null;
-        if (line != null) { Screens.drawBolusLine(dc, cx, h * 0.595, line); }
-        if (!Glucose.isHidden(now)) { Screens.drawAgeChip(dc, cx, line != null ? h * 0.135 : h * 0.595, now); }
+        // A suspended pump delivers nothing: the bolus button says so where it would offer a bolus, and the
+        // chip in the bolus line's place where the button says something else or there is none.
+        var suspended = Screens.suspendedChip(now, _showBolus);
+        if (line != null) {
+            Screens.drawBolusLine(dc, cx, h * 0.595, line);
+        } else if (suspended != null) {
+            Screens.drawSuspended(dc, cx, h * 0.595, suspended);
+        }
+        var chipUp = line != null || suspended != null;
+        if (!Glucose.isHidden(now)) { Screens.drawAgeChip(dc, cx, chipUp ? h * 0.135 : h * 0.595, now); }
         if (_showBolus) {
             Screens.drawBolusButton(dc, buttonRect(w, h), now, Gfx.FONT_SMALL);
         } else {
@@ -109,6 +117,9 @@ class BolusOnlyView extends FaView {
         // A bolus going, or one that just ended, says so above the button, as the main screen does.
         var line = BolusFlow.screenLine(now);
         if (line != null) { Screens.drawBolusLine(dc, w / 2, h * 0.29, line); }
+        // A suspended pump, as the main screen says it.
+        var suspended = Screens.suspendedChip(now, true);
+        if (line == null && suspended != null) { Screens.drawSuspended(dc, w / 2, h * 0.29, suspended); }
         Screens.drawBolusButton(dc, buttonRect(w, h), now, Gfx.FONT_MEDIUM);
     }
 }
@@ -157,6 +168,39 @@ module Screens {
         if (text.length() == 0) { return; }
         var stale = Glucose.stale(now);
         drawChip(dc, cx, cy, text, stale ? Gfx.COLOR_ORANGE : Gfx.COLOR_LT_GRAY, stale ? 0x3A2200 : 0x262626);
+    }
+
+    // "Pump suspended" while the status says the pump's delivery is suspended (never Basal-IQ's stop, which
+    // still takes a bolus), marked old as the Details row is; null otherwise. `short` drops "Pump", so the
+    // button holds it on one line.
+    function suspendedText(now as Lang.Number, short as Lang.Boolean) as Lang.String? {
+        if (!Status.basalSuspended()) { return null; }
+        var age = Status.ageOf("basal", now);
+        var old = age == null || age > Prefs.pumpStatusStaleSeconds();
+        return (short ? "Suspended" : "Pump suspended") + (old ? " (old)" : "");
+    }
+
+    // The bolus button says the pump is suspended in place of a ready Bolus: the phone's gate lets a bolus
+    // start, and the pump refuses it, so the button never looks ready. It still opens the entry.
+    function suspendedOnButton(now as Lang.Number) as Lang.String? {
+        if (BolusFlow.splitButton(now) || BolusFlow.canCancel() || Prefs.readOnly() || BolusFlow.startBlock(now) != null
+            || Nav.askText(now) != null) {
+            return null;
+        }
+        return suspendedText(now, true);
+    }
+
+    // The suspension as a chip on a screen with (`button`) or without a bolus button: null where the button says
+    // it. A bolus line keeps its place over the chip: a suspension stops a bolus, so the two meet only briefly,
+    // and the bolus's Cancel and its line matter more then.
+    function suspendedChip(now as Lang.Number, button as Lang.Boolean) as Lang.String? {
+        if (button && suspendedOnButton(now) != null) { return null; }
+        return suspendedText(now, false);
+    }
+
+    // In the alerts' critical red, as the phone colours a suspended basal.
+    function drawSuspended(dc as Gfx.Dc, cx as Lang.Numeric, cy as Lang.Numeric, text as Lang.String) as Void {
+        drawChip(dc, cx, cy, text, Gfx.COLOR_RED, 0x4A0000);
     }
 
     // The bolus line (BolusFlow.screenLine) in the same chip, coloured by its tone.
@@ -255,7 +299,13 @@ module Screens {
             return;
         } else {
             why = BolusFlow.startBlock(now);
-            if (why == null) {
+            var suspended = suspendedOnButton(now);
+            if (suspended != null) {
+                // Not a dead end either: a press opens the entry, which says it again.
+                why = suspended;
+                fill = 0x4A0000;
+                labelColor = Gfx.COLOR_RED;
+            } else if (why == null) {
                 fill = 0x5C6BE6;
                 labelColor = Gfx.COLOR_WHITE;
             } else if (BolusFlow.reviewOffered(now)) {
