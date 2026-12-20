@@ -371,12 +371,16 @@ module MobiRemoteTest {
 
         Test.assert(Status.accept(Support.status({ "pumpScreen" => false }), NOW + 2));
         Support.eq(AlertCardDelegate.clearNote(true, false), "Dismissing");
-        Support.eq(AlertCardDelegate.clearNote(false, false), "Phone not connected — not cleared");
+        Support.eq(AlertCardDelegate.clearNote(false, false), "Phone not connected — not dismissed");
         Test.assert(Alerts.dismiss("pump.alert.2", NOW + 2));
         Support.eq(Alerts.note(), "Dismissing");
         Test.assert(Alerts.onDismissResult({ "requestId" => Alerts._dismissId as Lang.String, "alertId" => "pump.alert.2",
                                              "result" => "unsupported" }, NOW + 3));
         Support.eq(Alerts.note(), "Can't clear it yet");
+        Test.assert(Alerts.dismiss("pump.alert.2", NOW + 4));
+        Test.assert(Alerts.onDismissResult({ "requestId" => Alerts._dismissId as Lang.String, "alertId" => "pump.alert.2",
+                                             "result" => "refused" }, NOW + 5));
+        Support.eq(Alerts.note(), "Pump refused it");
         return true;
     }
 }

@@ -328,7 +328,7 @@ module Alerts {
             }
             _dismissNote = null;
         } else if (result.equals("refused")) {
-            _dismissNote = "Pump didn't clear it";
+            _dismissNote = Status.noPumpScreen() ? "Pump refused it" : "Pump didn't clear it";
         } else if (result.equals("unsupported")) {
             // A pump with no screen has nowhere else to clear it, as the phone says it.
             _dismissNote = Status.noPumpScreen() ? "Can't clear it yet" : "Clear it on the pump";

@@ -404,7 +404,7 @@ class AlertCardDelegate extends FaDelegate {
 
     static function clearNote(sent as Lang.Boolean, fromList as Lang.Boolean) as Lang.String? {
         if (fromList) { return null; }
-        if (!sent) { return "Phone not connected — not cleared"; }
+        if (!sent) { return Status.noPumpScreen() ? "Phone not connected — not dismissed" : "Phone not connected — not cleared"; }
         return Status.noPumpScreen() ? "Dismissing" : "Clearing on pump";
     }
 
