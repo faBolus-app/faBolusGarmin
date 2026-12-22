@@ -163,7 +163,7 @@ module Controller {
         if (_foreground && Nav.closeClearedAlert(views(), System.getTimer())) { changed = true; }
         // A request that went to no answer brings its screen back.
         if (_foreground) { Nav.noticeRequest(now); }
-        if (changed || ended || now % 5 == 0) { Ui.requestUpdate(); }
+        if (changed || ended || now % 5 == 0 || ClockPlaces.wantsEverySecond()) { Ui.requestUpdate(); }
     }
 
     // The view stack cleared cards are closed on: the app's, or a test's.

@@ -29,6 +29,16 @@ module Prefs {
     const SLOTS = ["iob", "reservoir", "battery", "basal"];
     (:background)
     const CHART_HOURS = [3, 6, 12, 24];
+    // The clock screen's places, what each can show (ClockItems draws them), and how.
+    (:background)
+    const CLOCK_PLACES = ["top", "topLeft", "topRight", "left", "right", "bottomLeft", "bottomRight", "bottom"];
+    (:background)
+    const CLOCK_ITEMS = ["reservoir", "battery", "iob", "basal", "controlIQ", "lastBolus", "lastBolusTime", "autoCorrection",
+                         "sensorStarted", "sensorLeft", "lastCalibration", "carbRatio", "isf", "target", "alerts", "link",
+                         "watchBattery", "heartRate", "steps", "floors", "activeMinutes", "distance", "calories", "stress",
+                         "respiration", "notifications", "weather", "date", "seconds"];
+    (:background)
+    const CLOCK_STYLES = ["icon", "value", "both", "plain", "bareIcon"];
 
     // Takes a config payload. Returns false, changing nothing, when it doesn't read: a config is used
     // whole or not at all, so the watch never mixes two of them.
@@ -116,10 +126,35 @@ module Prefs {
             if (style == null) { return null; }
             out["plotStyle"] = style;
         }
+        var clock = Wire.obj(p, "clock");
+        if (clock != null) { takeClock(clock, out); }
         // Absent: never hide a stale reading.
         var hide = Wire.int(glucose, "hideDelayMinutes", 0, 1440);
         if (hide != null) { out["hideDelayMinutes"] = hide; }
         return out;
+    }
+
+    // The clock screen's choices. Unlike the rest of the config, what this watch doesn't know is left out and the
+    // rest is kept: it changes only what is drawn, and mustn't cost the bolus settings. A place whose item isn't known
+    // stays empty.
+    (:background)
+    function takeClock(clock as Lang.Dictionary, out as Lang.Dictionary) as Void {
+        var named = Wire.obj(clock, "places");
+        if (named == null) { return; }
+        var places = {} as Lang.Dictionary;
+        for (var i = 0; i < CLOCK_PLACES.size(); i += 1) {
+            var shown = Wire.obj(named, CLOCK_PLACES[i]);
+            if (shown == null) { continue; }
+            var item = Wire.token(shown, "show", CLOCK_ITEMS);
+            var style = Wire.token(shown, "style", CLOCK_STYLES);
+            if (item != null) { places[CLOCK_PLACES[i]] = [item, (style != null) ? style : "both"]; }
+        }
+        out["clockPlaces"] = places;
+        var full = Wire.int(clock, "reservoirFullMU", 1, Wire.MAX_MU);
+        if (full != null) { out["clockReservoirFullMU"] = full; }
+        if (Wire.bool(clock, "plainColors") == true) { out["clockPlainColors"] = true; }
+        var minutes = Wire.int(clock, "settingsMinutes", 0, 240);
+        if (minutes != null) { out["settingsMinutes"] = minutes; }
     }
 
     // The strings of `list` that are in `allowed`, in order; null when `list` is null or holds anything
@@ -271,6 +306,24 @@ module Prefs {
     function hideDelaySeconds() as Lang.Number? {
         var v = value("hideDelayMinutes");
         return (v instanceof Lang.Number) ? v * 60 : null;
+    }
+    // What each place of the clock screen shows, by the place's name: [item, style]. The date alone until the phone
+    // says otherwise, as the screen has always been.
+    function clockPlaces() as Lang.Dictionary {
+        var v = value("clockPlaces");
+        return (v instanceof Lang.Dictionary) ? v : { "top" => ["date", "value"] };
+    }
+    // The amount the reservoir's circle is full at, when the user gave one.
+    function reservoirFull() as Lang.Number? {
+        var v = value("clockReservoirFullMU");
+        return (v instanceof Lang.Number) ? v : null;
+    }
+    // Icons and circles in one colour, warnings aside.
+    function clockPlainColors() as Lang.Boolean { return flag("clockPlainColors", false); }
+    // The phone's window for Control-IQ and the CGM session, which it reads less often than the rest.
+    function settingsStaleSeconds() as Lang.Number {
+        var v = value("settingsMinutes");
+        return (v instanceof Lang.Number) ? v * 60 : pumpStatusStaleSeconds();
     }
     function plotFloor() as Lang.Number { return number("plotFloor", 40); }
     function plotCeiling() as Lang.Number { return number("plotCeiling", 300); }

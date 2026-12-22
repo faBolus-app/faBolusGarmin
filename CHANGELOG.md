@@ -13,6 +13,14 @@ wrong tree.
 
 ### Added
 
+- The clock screen shows what the phone chose around the time and glucose, in up to eight places: values from the
+  phone's status (reservoir, pump battery with charging, active insulin, basal, Control-IQ, the last bolus, sensor
+  time, alerts, the link and more) and the watch's own (battery, heart rate, steps, date, seconds and more), each as
+  an icon, a value or both, with a circle that fills with its level. A battery's and the cartridge's pictures fill and
+  drain with it too, with a bolt while charging. It reads the config's `clock` and the status's
+  `reservoir.fullMU`, `reservoir.low` and `cgmSession.endsAt`; without them the screen is as before, with the date
+  alone. A value past the phone's window shows "--" and a dashed circle, never a level. A choice this watch doesn't
+  know leaves its place empty and keeps the rest of the config. The time and glucose keep their size. No new permission.
 - A bolus on a pump with no screen of its own (a Mobi), once the phone's build delivers to one. Its CGM
   reading says "CGM not checked" and the dose is carbs only. From the confirm screen an extended bolus can be
   chosen (the share now and how long the rest takes, only from what Tandem's rules allow), and the confirm then

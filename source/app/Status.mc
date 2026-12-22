@@ -119,6 +119,14 @@ module Status {
         }
         copyAmount(p, out, "iob", "mU");
         copyAmount(p, out, "reservoir", "mU");
+        var level = out["reservoir"];
+        var res = Wire.obj(p, "reservoir");
+        if (level instanceof Lang.Dictionary && res != null) {
+            // The cartridge's size, only where the phone knows the model's, and the pump's word that it is low.
+            var full = Wire.int(res, "fullMU", 1, Wire.MAX_MU);
+            if (full != null) { level["fullMU"] = full; }
+            if (Wire.bool(res, "low") == true) { level["low"] = true; }
+        }
         copyAmount(p, out, "lastBolus", "mU");
         copyAmount(p, out, "maxBasal", "mUPerHour");
         var b = Wire.obj(p, "battery");
@@ -162,6 +170,8 @@ module Status {
                 if (started != null) { clean["startedAt"] = started; }
                 var calibrated = Wire.int(session, "lastCalibrationAt", Wire.EPOCH_MIN, Wire.EPOCH_MAX);
                 if (calibrated != null) { clean["lastCalibrationAt"] = calibrated; }
+                var ends = Wire.int(session, "endsAt", Wire.EPOCH_MIN, Wire.EPOCH_MAX);
+                if (ends != null) { clean["endsAt"] = ends; }
                 out["cgmSession"] = clean;
             }
         }
@@ -603,6 +613,19 @@ module Status {
     function charging() as Lang.Boolean {
         var b = part("battery");
         return b != null && Wire.bool(b, "charging") == true;
+    }
+
+    // The pump says the cartridge is low; false when it doesn't, or the phone doesn't pass it on.
+    function reservoirLow() as Lang.Boolean {
+        var r = part("reservoir");
+        return r != null && Wire.bool(r, "low") == true;
+    }
+
+    // "normal", "sleep" or "exercise".
+    function controlIQActivity() as Lang.String {
+        var c = part("controlIQ");
+        var a = (c == null) ? null : c["activity"];
+        return (a instanceof Lang.String) ? a : "normal";
     }
 
     function controlIQEnabled() as Lang.Boolean {
