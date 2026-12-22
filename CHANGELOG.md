@@ -66,6 +66,9 @@ wrong tree.
 
 ### Changed
 
+- With the app closed, a new alert's notification is posted before the complication is updated, so nothing the
+  complication does can delay or lose it. The five-minute background run also puts back the registration that lets
+  the phone's messages wake the app, should it ever be gone.
 - Headlines and notes no longer end in "…" (Sending, Starting, Delivering, Clearing, Checking phone). On a
   touch watch the bolus screens' hints say "swipe to cancel", "swipe to change" or "swipe to exit", as the
   alert cards say swipe; a button watch still says BACK.
