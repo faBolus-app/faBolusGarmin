@@ -19,6 +19,7 @@ class BgServiceDelegate extends System.ServiceDelegate {
         var now = Status.now();
         Status.load();
         Prefs.load(Status.revision());
+        keepPhoneEvent();
         BgComplication.publish(now);
         // Whatever the watch's Bluetooth flag says: it can say no phone while the phone's messages arrive.
         // With no phone, the listener's onError ends the service.
@@ -28,6 +29,18 @@ class BgServiceDelegate extends System.ServiceDelegate {
             Comm.transmit(poll as Comm.TransmitType, null, new BgListener());
         } catch (e) {
             Background.exit(null);
+        }
+    }
+
+    // The app registers for the phone's messages at launch (Controller.registerBackground). Should that
+    // registration be gone, every alert would wait for this five-minute run until the app is next opened, so
+    // each run puts it back.
+    function keepPhoneEvent() as Void {
+        if (!(Background has :registerForPhoneAppMessageEvent)) { return; }
+        try {
+            if (!Background.getPhoneAppMessageEventRegistered()) { Background.registerForPhoneAppMessageEvent(); }
+        } catch (e) {
+            // This run's poll still asks for the alerts.
         }
     }
 
@@ -56,8 +69,9 @@ class BgServiceDelegate extends System.ServiceDelegate {
     }
 
     function finish() as Void {
-        BgComplication.publish(Status.now());
+        // The alert first: nothing the complication does may delay or lose it.
         notifyNew();
+        BgComplication.publish(Status.now());
         // Tells the app, if it's running, to load what was saved.
         try {
             Background.exit(true);

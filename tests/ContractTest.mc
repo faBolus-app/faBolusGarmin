@@ -139,6 +139,30 @@ module ContractTest {
         return true;
     }
 
+    // The Details rows are the ones the phone lists and nothing else: the alert count where it was put, and the
+    // app's version gone. An empty list shows none, and a row this watch doesn't know refuses the config.
+    (:test)
+    function detailRowsAreTheUsersOwn(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Test.assert(Prefs.accept(Support.payloadOf(Rez.JsonData.fixture_config_detail_rows), NOW));
+        Test.assert(Support.same(Prefs.details(), ["iob", "alerts", "maxBasal"]));
+        var rows = DetailsView.rows(NOW);
+        Support.eq(rows.size(), 3);
+        Support.eq(rows[1], "Alerts: 2");
+        var none = Support.payloadOf(Rez.JsonData.fixture_config_detail_rows);
+        none["detailRows"] = [];
+        Test.assert(Prefs.accept(none, NOW));
+        Support.eq(DetailsView.rows(NOW).size(), 0);
+        var bad = Support.payloadOf(Rez.JsonData.fixture_config_detail_rows);
+        bad["detailRows"] = ["iob", "weather"];
+        Test.assert(!Prefs.accept(bad, NOW));
+        // A phone from before the field: the two after its own rows, as always.
+        Test.assert(Prefs.accept(Support.payloadOf(Rez.JsonData.fixture_config), NOW));
+        rows = DetailsView.rows(NOW);
+        Support.eq(rows[rows.size() - 1], AppVersion.label());
+        return true;
+    }
+
     (:test)
     function configReads(logger as Test.Logger) as Lang.Boolean {
         Support.fresh();
@@ -153,7 +177,8 @@ module ContractTest {
         Test.assert(Support.same(Prefs.screenOrder(), ["glance", "alerts", "history", "details"]));
         Support.eq(Prefs.defaultScreen(), "glance");
         Test.assert(Support.same(Prefs.details(),
-                                 ["iob", "reservoir", "battery", "cgm", "lastBolus", "carbRatio", "isf", "target", "maxBolus"]));
+                                 ["iob", "reservoir", "battery", "cgm", "lastBolus", "carbRatio", "isf", "target", "maxBolus",
+                                  "alerts", "version"]));
         Test.assert(Support.same(Prefs.chartHours(), [3, 6, 12, 24]));
         Test.assert(Support.same(Prefs.complicationSlots(), ["iob", "reservoir", "battery"]));
         Test.assert(!Prefs.complicationLabels());

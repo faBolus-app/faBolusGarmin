@@ -1,4 +1,5 @@
 using Toybox.Application.Storage;
+using Toybox.Background;
 using Toybox.Lang;
 using Toybox.System;
 using Toybox.Test;
@@ -234,6 +235,18 @@ module LateMessageTest {
         Support.eq(Alerts.toVibrate(Alerts.list()).size(), 0);
         Controller.announce();
         Support.eq(Alerts.toVibrate(Alerts.list()).size(), 0);
+        return true;
+    }
+
+    // The five-minute run puts back a lost registration for the phone's messages, which wake the service for an
+    // alert while the app is closed.
+    (:test)
+    function theServiceKeepsThePhonesMessagesWakingIt(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Background.deletePhoneAppMessageEvent();
+        Test.assert(!Background.getPhoneAppMessageEventRegistered());
+        new BgServiceDelegate().keepPhoneEvent();
+        Test.assert(Background.getPhoneAppMessageEventRegistered());
         return true;
     }
 

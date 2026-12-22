@@ -22,6 +22,9 @@ module Prefs {
     (:background)
     const DETAILS = ["iob", "reservoir", "battery", "cgm", "lastBolus", "carbRatio", "isf", "target", "maxBolus",
                      "maxBasal", "autoCorrection", "sensorStarted", "lastCalibration"];
+    // The rows a phone from before `detailRows` can't name, so its watch shows them after the others.
+    (:background)
+    const LATER_DETAILS = ["alerts", "version"];
     (:background)
     const SLOTS = ["iob", "reservoir", "battery", "basal"];
     (:background)
@@ -58,6 +61,11 @@ module Prefs {
         var order = tokens(Wire.arr(screens, "order", 32), SCREENS);
         var first = Wire.token(screens, "default", SCREENS);
         var details = tokens(Wire.arr(p, "details", 32), DETAILS);
+        if (details != null) {
+            details = p.hasKey("detailRows")
+                ? tokens(Wire.arr(p, "detailRows", 32), DETAILS.slice(null, null).addAll(LATER_DETAILS) as Lang.Array)
+                : details.addAll(LATER_DETAILS);
+        }
         var hours = numbers(Wire.arr(p, "chartHours", 4), CHART_HOURS);
         var slots = tokens(Wire.arr(complication, "slots", 3), SLOTS);
         var labels = Wire.bool(complication, "labels");
@@ -235,7 +243,7 @@ module Prefs {
     function defaultScreen() as Lang.String { return text("defaultScreen", "glance"); }
     function details() as Lang.Array {
         return list("details", ["iob", "reservoir", "battery", "cgm", "lastBolus", "carbRatio", "isf", "target",
-                                "maxBolus"]);
+                                "maxBolus", "alerts", "version"]);
     }
     function chartHours() as Lang.Array { return list("chartHours", [3, 6, 12, 24]); }
     (:background)
