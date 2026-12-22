@@ -336,6 +336,11 @@ class DetailsView extends FaView {
             var age = Status.ageOf("lastAutoCorrection", now);
             return (age == null) ? null : "Auto-correction: " + Display.ago(age);
         }
+        if (id.equals("alerts")) {
+            var n = Alerts.shown().size();
+            return n > 0 ? "Alerts: " + n.toString() : "No alerts";
+        }
+        if (id.equals("version")) { return AppVersion.label(); }
         return null;
     }
 
@@ -355,15 +360,8 @@ class DetailsView extends FaView {
         return (n < 1) ? 1 : n;
     }
 
-    function draw(dc as Gfx.Dc) as Void {
-        var now = Status.now();
-        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
-        dc.clear();
-        var h = dc.getHeight();
-        var cx = dc.getWidth() / 2;
-        var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.13, Gfx.FONT_XTINY, Display.linkLine(now), vc);
+    // The rows the phone chose, all of them and nothing else, less any with nothing to show.
+    static function rows(now as Lang.Number) as Lang.Array<Lang.String> {
         var rows = [] as Lang.Array<Lang.String>;
         var order = Prefs.details();
         for (var i = 0; i < order.size(); i += 1) {
@@ -373,21 +371,35 @@ class DetailsView extends FaView {
                 if (r != null) { rows.add(r); }
             }
         }
-        var n = Alerts.shown().size();
-        rows.add(n > 0 ? "Alerts: " + n.toString() : "No alerts");
-        rows.add(AppVersion.label());
+        return rows;
+    }
+
+    function draw(dc as Gfx.Dc) as Void {
+        var now = Status.now();
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
+        dc.clear();
+        var h = dc.getHeight();
+        var cx = dc.getWidth() / 2;
+        var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
+        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.13, Gfx.FONT_XTINY, Display.linkLine(now), vc);
+        var shown = rows(now);
+        if (shown.size() == 0) {
+            dc.drawText(cx, h / 2, Gfx.FONT_XTINY, "Nothing to show", vc);
+            return;
+        }
         var top = 0.24;
         var bottom = 0.80;
         var per = perPage(h, dc.getFontHeight(Gfx.FONT_XTINY), top, bottom);
-        var pages = (rows.size() + per - 1) / per;
+        var pages = (shown.size() + per - 1) / per;
         var page = _page % pages;
         var first = page * per;
-        var count = rows.size() - first;
+        var count = shown.size() - first;
         if (count > per) { count = per; }
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
         for (var i = 0; i < count; i += 1) {
             // A full page spaces its rows to the edges; the last page keeps the same spacing.
-            dc.drawText(cx, h * rowY(per, i, top, bottom), Gfx.FONT_XTINY, rows[first + i], vc);
+            dc.drawText(cx, h * rowY(per, i, top, bottom), Gfx.FONT_XTINY, shown[first + i], vc);
         }
         if (pages > 1) {
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);

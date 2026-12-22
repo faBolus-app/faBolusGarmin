@@ -90,6 +90,9 @@ wrong tree.
 
 ### Fixed
 
+- The Details screen shows only the rows chosen on the phone (the config's `detailRows`). The alert count and
+  the app's version were always added at the end; both are now rows to move or remove. With a phone app from
+  before the field they show as they did.
 - A bolus started from an alert card's Bolus closes back to what the card came up over once sent: the
   bolus screen, rather than putting a second one over it (leaving took two BACKs), or another alert card,
   rather than burying it under a new bolus screen. Cards that come up together count the one before as
