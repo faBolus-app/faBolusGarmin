@@ -418,6 +418,13 @@ module ClockPlaces {
         "left" => [0.128, 0.625, 0.09], "right" => [0.872, 0.625, 0.09],
         "bottomLeft" => [0.213, 0.815, 0.064], "bottomRight" => [0.787, 0.815, 0.064], "bottom" => [0.5, 0.897, 0.0]
     } as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >;
+    // The analog face: every place is a circle inside the dial, and the glucose is under the middle, or a dial of its own.
+    const ANALOG = {
+        "glucoseY" => 0.655, "ageY" => 0.783, "dial" => [0.5, 0.712, 0.142],
+        "top" => [0.5, 0.155, 0.066], "topLeft" => [0.25, 0.25, 0.064], "topRight" => [0.75, 0.25, 0.064],
+        "left" => [0.157, 0.5, 0.076], "right" => [0.843, 0.5, 0.076],
+        "bottomLeft" => [0.21, 0.74, 0.06], "bottomRight" => [0.79, 0.74, 0.06], "bottom" => [0.5, 0.887, 0.046]
+    } as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >;
     const NAMES = ["top", "topLeft", "topRight", "left", "right", "bottomLeft", "bottomRight", "bottom"];
 
     function cornersUsed() as Lang.Boolean {
@@ -425,20 +432,55 @@ module ClockPlaces {
         return chosen.hasKey("topLeft") || chosen.hasKey("topRight") || chosen.hasKey("bottomLeft") || chosen.hasKey("bottomRight");
     }
 
+    function layout() as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> > {
+        if (Prefs.clockAnalog()) { return ANALOG; }
+        return cornersUsed() ? CORNERS : WIDE;
+    }
+
     // The height of one of the screen's own parts.
     function partY(name as Lang.String, h as Lang.Number) as Lang.Float {
-        var y = (cornersUsed() ? CORNERS : WIDE)[name];
+        var y = layout()[name];
         return (y instanceof Lang.Float) ? y * h : 0.0;
     }
 
     // In a big circle alone, beside a value there, beside one in a small circle, and alone with no circle.
     const ICON_SIZES = [40, 28, 20, 56];
+    // The black behind a place on an analog face, wider than its circle.
+    const CLEAR = 4;
+
+    // Whether a place in use is drawn over the point, on a screen `w` wide.
+    function covers(x as Lang.Numeric, y as Lang.Numeric, w as Lang.Number) as Lang.Boolean {
+        var spots = layout();
+        var chosen = Prefs.clockPlaces();
+        for (var i = 0; i < NAMES.size(); i += 1) {
+            var at = spots[NAMES[i]];
+            if (!chosen.hasKey(NAMES[i]) || !(at instanceof Lang.Array)) { continue; }
+            var dx = x - at[0] * w;
+            var dy = y - at[1] * w;
+            var far = at[2] * w + CLEAR;
+            if (dx * dx + dy * dy < far * far) { return true; }
+        }
+        return false;
+    }
+
+    // Around an analog face's number, decimal point and trend: left, top, width and height.
+    function readingBox(w as Lang.Number) as [Lang.Float, Lang.Float, Lang.Float, Lang.Float] {
+        var dial = layout()["dial"];
+        if (Prefs.clockGlucoseDial() && dial instanceof Lang.Array) {
+            var half = dial[2] * 0.80;
+            return [(dial[0] - half) * w, (dial[1] - dial[2] * 0.76) * w, half * 2 * w, dial[2] * 1.62 * w];
+        }
+        var y = partY("glucoseY", w);
+        return [w * 0.24, y - w * 0.075, w * 0.52, partY("ageY", w) + w * 0.05 - y + w * 0.075];
+    }
+
     // Kept while the app runs: loading one takes a read of the app's file.
     var _icons as Lang.Dictionary<Lang.ResourceId, Ui.BitmapResource> = {} as Lang.Dictionary<Lang.ResourceId, Ui.BitmapResource>;
 
     function draw(dc as Gfx.Dc, now as Lang.Number) as Void {
         var chosen = Prefs.clockPlaces();
-        var layout = cornersUsed() ? CORNERS : WIDE;
+        var layout = layout();
+        var analog = Prefs.clockAnalog();
         for (var i = 0; i < NAMES.size(); i += 1) {
             var name = NAMES[i];
             var c = chosen[name];
@@ -448,6 +490,13 @@ module ClockPlaces {
             var y = dc.getHeight() * at[1];
             var r = ClockItems.reading(c[0] as Lang.String, now);
             var style = c[1] as Lang.String;
+            if (analog) {
+                // The hands pass under a place, so none ever crosses its value.
+                dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_TRANSPARENT);
+                dc.fillCircle(x, y, dc.getWidth() * at[2] + CLEAR);
+                // The day's number alone would say little; on a line it comes with its name.
+                if (style.equals("value") && "date".equals(c[0] as Lang.Object?)) { style = "both"; }
+            }
             if (at[2] == 0.0) { drawLine(dc, x, y, r, style); } else { drawCircle(dc, x, y, dc.getWidth() * at[2], r, style); }
         }
         dc.setPenWidth(1);
@@ -465,6 +514,7 @@ module ClockPlaces {
     var showing as Lang.Boolean = false;
     function wantsEverySecond() as Lang.Boolean {
         if (!showing) { return false; }
+        if (Prefs.clockAnalog() && Prefs.clockSecondHand()) { return true; }
         var chosen = Prefs.clockPlaces().values();
         for (var i = 0; i < chosen.size(); i += 1) {
             var c = chosen[i];

@@ -18,10 +18,48 @@ class ClockView extends FaView {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
-        // Under the time and the glucose, so neither is ever covered.
+        // The places come first, so neither the time nor the glucose is ever covered by one.
+        if (Prefs.clockAnalog()) {
+            drawAnalog(dc, now);
+            return;
+        }
         ClockPlaces.draw(dc, now);
         drawDigital(dc, cx, ClockPlaces.partY("timeY", h), timeText());
         drawGlucose(dc, cx, ClockPlaces.partY("glucoseY", h), Gfx.FONT_NUMBER_MILD, ClockPlaces.partY("ageY", h), now);
+    }
+
+    // The hands go over the glucose, and under the places, whose small values a hand could hide.
+    private function drawAnalog(dc as Gfx.Dc, now as Lang.Number) as Void {
+        var w = dc.getWidth();
+        var time = clockTime();
+        var second = Prefs.clockSecondHand();
+        var hands = Prefs.clockHands();
+        ClockFace.drawDial(dc, Prefs.clockDial());
+        drawReading(dc, now);
+        ClockFace.drawHands(dc, hands, time, second, false);
+        // Again just around the reading, with the hands faint over it.
+        var box = ClockPlaces.readingBox(w);
+        dc.setClip(box[0], box[1], box[2], box[3]);
+        dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_BLACK);
+        dc.clear();
+        drawReading(dc, now);
+        ClockFace.drawHands(dc, hands, time, second, true);
+        dc.clearClip();
+        ClockPlaces.draw(dc, now);
+    }
+
+    private function drawReading(dc as Gfx.Dc, now as Lang.Number) as Void {
+        var w = dc.getWidth();
+        if (Prefs.clockGlucoseDial()) {
+            GlucoseDial.draw(dc, now);
+            return;
+        }
+        drawGlucose(dc, w / 2, ClockPlaces.partY("glucoseY", w), Gfx.FONT_NUMBER_MILD, ClockPlaces.partY("ageY", w), now);
+    }
+
+    function clockTime() as [Lang.Number, Lang.Number, Lang.Number] {
+        var t = System.getClockTime();
+        return [t.hour, t.min, t.sec];
     }
 
     function timeText() as [Lang.String, Lang.String] {

@@ -30,7 +30,7 @@ any other version is shown as "update", never read.
   `Display`; the views and delegates, which extend `FaView`/`FaDelegate` so `Banner` (the app's own
   notes and warnings, in place of the system toast) draws over every screen and takes a press first;
   `ClockPlaces` (what the user put around the clock screen's time and glucose, drawn by the app: not the
-  complications other watch faces show);
+  complications other watch faces show) and `ClockFace` (its analog dial and hands, and `GlucoseDial`);
   `BgService`/`BgComplication` (background) and `FaBolusGlanceView` (glance).
 - `contract/` — the vendored phone↔watch contract (see above).
 - Jungles: `monkey.jungle` + `manifest.xml` (the app, the one build), `test.jungle` +

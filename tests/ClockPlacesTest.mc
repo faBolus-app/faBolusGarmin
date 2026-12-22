@@ -1,4 +1,5 @@
 using Toybox.Lang;
+using Toybox.Math;
 using Toybox.Test;
 
 // The clock screen's places: what the phone chose reaches them, and no value past the phone's window for it, or never
@@ -229,6 +230,66 @@ module ClockPlacesTest {
         Support.eq(ClockItems.shortTime(3900), "1h05");
         Support.eq(ClockItems.shortTime(43200), "12h");
         Support.eq(ClockItems.shortTime(3 * 86400), "3d");
+        return true;
+    }
+
+    // The analog face as the phone chose it; hands or a dial this watch doesn't know are the first of each, and without
+    // the field the time is digital.
+    (:test)
+    function theAnalogFaceIsThePhones(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Test.assert(!Prefs.clockAnalog());
+        var p = Support.payloadOf(Rez.JsonData.fixture_config_clock_analog);
+        Test.assert(Prefs.accept(p, NOW));
+        Test.assert(Prefs.clockAnalog() && Prefs.clockSecondHand() && Prefs.clockGlucoseDial() && Prefs.bolusEnabled());
+        Support.eq(Prefs.clockHands(), "dauphine");
+        Support.eq(Prefs.clockDial(), "numbers");
+        Test.assert(Support.same(Prefs.clockPlaces(), { "top" => ["date", "value"] }));
+        ClockPlaces.showing = true;
+        Test.assert(ClockPlaces.wantsEverySecond());
+        ClockPlaces.showing = false;
+        var clock = p["clock"] as Lang.Dictionary;
+        clock["analog"] = { "hands" => "spade", "dial" => "sundial" };
+        Test.assert(Prefs.accept(p, NOW));
+        Test.assert(Prefs.clockAnalog() && !Prefs.clockSecondHand() && !Prefs.clockGlucoseDial());
+        Support.eq(Prefs.clockHands(), "sword");
+        Support.eq(Prefs.clockDial(), "marks");
+        Test.assert(Prefs.accept(configured(), NOW));
+        Test.assert(!Prefs.clockAnalog());
+        return true;
+    }
+
+    // The hour hand moves with the minutes, and twelve is straight up in either half of the day.
+    (:test)
+    function theHandsAngles(logger as Test.Logger) as Lang.Boolean {
+        Test.assert(ClockFace.hourAngle(0, 0) == 0.0 && ClockFace.hourAngle(12, 0) == 0.0);
+        Support.eq(Math.toDegrees(ClockFace.hourAngle(18, 30)).format("%.1f"), "195.0");
+        Support.eq(Math.toDegrees(ClockFace.sixtieth(45)).format("%.1f"), "270.0");
+        return true;
+    }
+
+    // A hand's tip counts as hidden only behind a place in use, and every place stays on the round screen.
+    (:test)
+    function aHiddenTipIsFound(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        Test.assert(Prefs.accept(Support.payloadOf(Rez.JsonData.fixture_config_clock_analog), NOW));
+        Test.assert(ClockPlaces.covers(195, 60, 390));
+        Test.assert(!ClockPlaces.covers(61, 195, 390));
+        for (var i = 0; i < ClockPlaces.NAMES.size(); i += 1) {
+            var at = ClockPlaces.ANALOG[ClockPlaces.NAMES[i]] as Lang.Array<Lang.Float>;
+            var dx = at[0] - 0.5;
+            var dy = at[1] - 0.5;
+            Test.assertMessage(Math.sqrt(dx * dx + dy * dy) + at[2] < 0.46, ClockPlaces.NAMES[i]);
+        }
+        return true;
+    }
+
+    // The glucose dial's marker stays on its scale, and the scale is the chart's.
+    (:test)
+    function theGlucoseDialsMarker(logger as Test.Logger) as Lang.Boolean {
+        Test.assert(GlucoseDial.along(40, 40, 300) == 0.0 && GlucoseDial.along(300, 40, 300) == 1.0);
+        Test.assert(GlucoseDial.along(170, 40, 300) == 0.5);
+        Test.assert(GlucoseDial.along(20, 40, 300) == 0.0 && GlucoseDial.along(400, 40, 300) == 1.0);
         return true;
     }
 }

@@ -39,6 +39,11 @@ module Prefs {
                          "respiration", "notifications", "weather", "date", "seconds"];
     (:background)
     const CLOCK_STYLES = ["icon", "value", "both", "plain", "bareIcon"];
+    // The analog face's hands and dials (ClockFace).
+    (:background)
+    const CLOCK_HANDS = ["sword", "baton", "dauphine", "leaf", "slim"];
+    (:background)
+    const CLOCK_DIALS = ["marks", "numbers", "track", "diver", "minimal"];
 
     // Takes a config payload. Returns false, changing nothing, when it doesn't read: a config is used
     // whole or not at all, so the watch never mixes two of them.
@@ -155,6 +160,16 @@ module Prefs {
         if (Wire.bool(clock, "plainColors") == true) { out["clockPlainColors"] = true; }
         var minutes = Wire.int(clock, "settingsMinutes", 0, 240);
         if (minutes != null) { out["settingsMinutes"] = minutes; }
+        // Hands or a dial this watch doesn't know are drawn as the first of each.
+        var analog = Wire.obj(clock, "analog");
+        if (analog == null) { return; }
+        out["clockAnalog"] = true;
+        var hands = Wire.token(analog, "hands", CLOCK_HANDS);
+        if (hands != null) { out["clockHands"] = hands; }
+        var dial = Wire.token(analog, "dial", CLOCK_DIALS);
+        if (dial != null) { out["clockDial"] = dial; }
+        if (Wire.bool(analog, "secondHand") == true) { out["clockSecondHand"] = true; }
+        if (Wire.bool(analog, "glucoseDial") == true) { out["clockGlucoseDial"] = true; }
     }
 
     // The strings of `list` that are in `allowed`, in order; null when `list` is null or holds anything
@@ -313,6 +328,15 @@ module Prefs {
         var v = value("clockPlaces");
         return (v instanceof Lang.Dictionary) ? v : { "top" => ["date", "value"] };
     }
+    // The clock screen tells the time with hands; digital until the phone says otherwise.
+    function clockAnalog() as Lang.Boolean { return flag("clockAnalog", false); }
+    // The analog face's hands and dial (ClockFace draws them).
+    function clockHands() as Lang.String { return text("clockHands", "sword"); }
+    function clockDial() as Lang.String { return text("clockDial", "marks"); }
+    // An analog face's second hand.
+    function clockSecondHand() as Lang.Boolean { return flag("clockSecondHand", false); }
+    // The glucose as a dial of its own on an analog face.
+    function clockGlucoseDial() as Lang.Boolean { return flag("clockGlucoseDial", false); }
     // The amount the reservoir's circle is full at, when the user gave one.
     function reservoirFull() as Lang.Number? {
         var v = value("clockReservoirFullMU");
