@@ -195,7 +195,11 @@ module Controller {
         return sent;
     }
 
-    function phoneMessage(msg as Comm.PhoneAppMessage) as Void { phoneData(msg.data); }
+    // One the system hands over empty (BgServiceDelegate.dataOf) is asked for again.
+    function phoneMessage(msg as Comm.PhoneAppMessage) as Void {
+        var data = BgServiceDelegate.dataOf(msg);
+        if (data == null) { askPhone(Status.now()); } else { phoneData(data); }
+    }
 
     function phoneData(data as Lang.Object?) as Void { phoneDataAt(data, Status.now()); }
 

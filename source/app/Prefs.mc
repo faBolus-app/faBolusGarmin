@@ -43,7 +43,7 @@ module Prefs {
     (:background)
     const CLOCK_HANDS = ["sword", "baton", "dauphine", "leaf", "slim"];
     (:background)
-    const CLOCK_DIALS = ["marks", "numbers", "track", "diver", "minimal"];
+    const CLOCK_DIALS = ["marks", "numbers", "track", "diver", "minimal", "none"];
 
     // Takes a config payload. Returns false, changing nothing, when it doesn't read: a config is used
     // whole or not at all, so the watch never mixes two of them.

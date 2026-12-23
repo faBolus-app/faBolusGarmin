@@ -2,17 +2,13 @@ using Toybox.Graphics as Gfx;
 using Toybox.Lang;
 using Toybox.Math;
 
-// The clock screen's analog face: its dial and hands, each in the style chosen on the phone. The hands are drawn over the
-// glucose, as a faint outline where they cross the reading (ClockView), so no digit or decimal point is lost under
-// one. The places are drawn over the hands.
+// The clock screen's analog face: its dial and hands, each in the style chosen on the phone. The hands are drawn
+// solid over the glucose and the places (ClockView).
 module ClockFace {
     const MARK = 0xE6E6E6;
     const MINOR = 0x5A5A5A;
     const SHADE = 0x9C9C9C;
     const SECOND = 0xFF6A3D;
-    // How solid a hand's filling and outline are over the reading, of 255.
-    const OVER_FILL = 28;
-    const OVER_LINE = 105;
 
     // The hour and minute hands' angles, clockwise from twelve, in radians. The hour hand moves with the minutes.
     function hourAngle(hour as Lang.Number, minute as Lang.Number) as Lang.Float {
@@ -21,10 +17,11 @@ module ClockFace {
 
     function sixtieth(n as Lang.Number) as Lang.Float { return (n * Math.PI / 30.0).toFloat(); }
 
-    // MARK: The dial, all of it outside the places.
+    // MARK: The dial, all of it outside the places. "none" has no ticks or numbers.
 
     function drawDial(dc as Gfx.Dc, style as Lang.String) as Void {
         dc.setAntiAlias(true);
+        if (style.equals("none")) { return; }
         var c = dc.getWidth() / 2.0;
         if (style.equals("track")) { drawTrack(dc, c); return; }
         for (var i = 0; i < 60; i += 1) {
@@ -68,30 +65,18 @@ module ClockFace {
 
     // MARK: The hands.
 
-    // `over` draws them faint, as they cross the reading.
-    function drawHands(dc as Gfx.Dc, style as Lang.String, time as [Lang.Number, Lang.Number, Lang.Number], second as Lang.Boolean,
-                       over as Lang.Boolean) as Void {
+    function drawHands(dc as Gfx.Dc, style as Lang.String, time as [Lang.Number, Lang.Number, Lang.Number],
+                       second as Lang.Boolean) as Void {
         var c = dc.getWidth() / 2.0;
-        hand(dc, c, style, hourAngle(time[0], time[1]), c * 0.56, c * 0.050, over);
-        hand(dc, c, style, sixtieth(time[1]), c * 0.87, c * 0.034, over);
+        shape(dc, c, style, hourAngle(time[0], time[1]), c * 0.56, c * 0.050);
+        shape(dc, c, style, sixtieth(time[1]), c * 0.87, c * 0.034);
         if (second) {
-            var a = sixtieth(time[2]);
-            bar(dc, c, a, -c * 0.16, c * 0.985, c * (over ? 0.005 : 0.008), SECOND);
+            bar(dc, c, sixtieth(time[2]), -c * 0.16, c * 0.985, c * 0.008, SECOND);
         }
         dc.setColor(second ? SECOND : Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
         dc.fillCircle(c, c, c * 0.055);
         dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_TRANSPARENT);
         dc.fillCircle(c, c, c * 0.02);
-    }
-
-    // One whose tip goes behind a place shows a tip at the edge too, as wide as itself, so both can always be read.
-    function hand(dc as Gfx.Dc, c as Lang.Float, style as Lang.String, a as Lang.Float, to as Lang.Float, half as Lang.Float,
-                  over as Lang.Boolean) as Void {
-        shape(dc, c, style, a, 0.0, to, half, over);
-        var tip = to - half * 2;
-        if (ClockPlaces.covers(c + tip * Math.sin(a), c - tip * Math.cos(a), (c * 2).toNumber())) {
-            shape(dc, c, style.equals("slim") ? "baton" : style, a, c * 0.90, c * 0.995, half, over);
-        }
     }
 
     // A hand's outline: how far out each point of its right side is, of its length, and how wide there, of `half`.
@@ -103,29 +88,23 @@ module ClockFace {
         return [[0.0, 0.62], [0.88, 1.0], [1.0, 0.0]];
     }
 
-    function shape(dc as Gfx.Dc, c as Lang.Float, style as Lang.String, a as Lang.Float, from as Lang.Float, to as Lang.Float,
-                   half as Lang.Float, over as Lang.Boolean) as Void {
+    // One hand from the middle to `to` out along `a`, `half` half its width.
+    function shape(dc as Gfx.Dc, c as Lang.Float, style as Lang.String, a as Lang.Float, to as Lang.Float,
+                   half as Lang.Float) as Void {
         var s = Math.sin(a);
         var k = Math.cos(a);
         var side = outline(style);
         var right = [] as Lang.Array<Gfx.Point2D>;
         var left = [] as Lang.Array<Gfx.Point2D>;
         for (var i = 0; i < side.size(); i += 1) {
-            var out = from + (to - from) * side[i][0];
+            var out = to * side[i][0];
             var wide = half * side[i][1];
             right.add([c + out * s + wide * k, c - out * k + wide * s]);
             left.add([c + out * s - wide * k, c - out * k - wide * s]);
         }
         var points = right.slice(0, null);
         for (var i = left.size() - 1; i >= 0; i -= 1) { points.add(left[i]); }
-        if (over) {
-            dc.setFill(Gfx.createColor(OVER_FILL, 255, 255, 255));
-            dc.fillPolygon(points);
-            dc.setStroke(Gfx.createColor(OVER_LINE, 255, 255, 255));
-            edge(dc, points, 2);
-            return;
-        }
-        // Black around it keeps the minute hand apart from the hour hand under it.
+        // Black around it keeps it apart from what it crosses.
         dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_TRANSPARENT);
         edge(dc, points, 6);
         if (style.equals("sword")) {
@@ -139,7 +118,7 @@ module ClockFace {
         dc.fillPolygon(points);
         if (style.equals("dauphine")) {
             // One side in shade, as a faceted hand catches the light.
-            right.add([c + from * s, c - from * k]);
+            right.add([c, c]);
             dc.setColor(SHADE, Gfx.COLOR_TRANSPARENT);
             dc.fillPolygon(right);
         }

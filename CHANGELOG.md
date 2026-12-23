@@ -21,10 +21,10 @@ wrong tree.
   `reservoir.fullMU`, `reservoir.low` and `cgmSession.endsAt`; without them the screen is as before, with the date
   alone. A value past the phone's window shows "--" and a dashed circle, never a level. A choice this watch doesn't
   know leaves its place empty and keeps the rest of the config. The time and glucose keep their size. No new permission.
-- The clock screen can be analog (the config's `clock.analog`): five hand styles, five dials, a second hand or none, and
-  the glucose as a number or as a dial of its own on the chart's scale. The hands go over the glucose and fade to an
-  outline where they cross it, so no digit or decimal point is lost; a hand whose tip goes behind a place shows it
-  again at the edge. Without the field the time is digital.
+- The clock screen can be analog (the config's `clock.analog`): five hand styles, five dials or no ticks, a second
+  hand or none, and the glucose as a number or as a dial of its own on the chart's scale. The hands are solid and go over the glucose
+  and the places, so one can hide a value for a while; the other screens show it. Without the field the time is
+  digital.
 - A bolus on a pump with no screen of its own (a Mobi), once the phone's build delivers to one. Its CGM
   reading says "CGM not checked" and the dose is carbs only. From the confirm screen an extended bolus can be
   chosen (the share now and how long the rest takes, only from what Tandem's rules allow), and the confirm then
@@ -105,6 +105,8 @@ wrong tree.
 
 ### Fixed
 
+- The background service no longer ends when the watch wakes it for a phone message and hands it none, which lost
+  the alert that woke it until the next five-minute run. It asks the phone again at once, as does the open app.
 - The Details screen shows only the rows chosen on the phone (the config's `detailRows`). The alert count and
   the app's version were always added at the end; both are now rows to move or remove. With a phone app from
   before the field they show as they did.
