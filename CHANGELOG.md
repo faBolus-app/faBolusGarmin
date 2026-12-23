@@ -32,7 +32,7 @@ wrong tree.
   shows the bolus. Without the fields both are as before.
 - A bolus on a pump with no screen of its own (a Mobi), once the phone's build delivers to one. Its CGM
   reading says "CGM not checked" and the dose is carbs only. From the confirm screen an extended bolus can be
-  chosen (the share now and how long the rest takes, only from what Tandem's rules allow), and the confirm then
+  chosen (the share now and how long the rest takes, only from what the phone's rules allow), and the confirm then
   shows that split for the 1-2-3; the phone refuses any other split. An extended bolus shows as going, with how
   long it has left and its Cancel, all through its later part. When a bolus's outcome is unknown, the bolus
   button says "Review last bolus": the review shows what faBolus sent beside the pump's last bolus and active
