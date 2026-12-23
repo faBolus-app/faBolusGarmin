@@ -15,7 +15,7 @@
 /source/app/Status.mc               @zgranowitz
 
 # The bolus-confirm interlock: the deliberate 1-2-3 tap (touch) and two-button hold (button). Never
-# weaken these — the watch gesture is a second factor on top of the host's clamp (CONTRIBUTING.md).
+# weaken these: the gesture is the one human confirmation of a dose (CONTRIBUTING.md).
 /source/app/BolusViews.mc           @zgranowitz
 /source/app/BolusFlow.mc            @zgranowitz
 /source/app/Calculator.mc           @zgranowitz
@@ -24,7 +24,6 @@
 # itself.
 /.github/                           @zgranowitz
 /CONTRIBUTING.md                    @zgranowitz
-/AGENTS.md                          @zgranowitz
 /NOTICE.md                          @zgranowitz
-/THIRD_PARTY.md                     @zgranowitz
+/docs/THIRD_PARTY.md                @zgranowitz
 /docs/SBOM.md                       @zgranowitz

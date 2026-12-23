@@ -2,7 +2,7 @@ using Toybox.Lang;
 using Toybox.WatchUi as Ui;
 
 // Reviewing, from the watch, a bolus whose outcome is unknown on a pump with no screen of its own, and clearing
-// its block, as the phone's own review does (owner: clearable from the app or the watch). The phone reads the
+// its block, as the phone's own review does; it can be cleared from either. The phone reads the
 // pump's last bolus and IOB just then and sends them beside what faBolus sent (unknownReview); the user compares
 // them and may clear (clearUnknown), which the phone does only for the outcomes that review listed and never on
 // a reading over two minutes old. The outcomes stay unknown, for the pump's records to settle later.

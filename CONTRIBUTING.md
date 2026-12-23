@@ -11,6 +11,15 @@ and is for experimental and demonstration use.
 `main` is the development branch, and the watch app on it goes with the phone app on faBolus's `main`.
 Build the two from the same branch or the same release tag. `v0.4.0` is the first release.
 
+## Safety rules
+
+- **The phone is the authority.** The watch requests; it never doses on its own. Don't add a direct link to
+  a pump or a CGM, or a Bluetooth permission to a manifest.
+- **The confirm is a deliberate gesture**, tap 1 → 2 → 3 or the two-button hold. Don't weaken it. It is the
+  one human confirmation of a dose: the phone's checks are not a second one.
+- **A stale value is never shown as current**, and a missing one is never made up.
+- [`docs/SECURITY.md`](docs/SECURITY.md) lists the controls around a remote bolus.
+
 ## Device floor
 
 - **The Garmin Venu 3S is the one build target and the one device tested on hardware.** The
@@ -19,7 +28,27 @@ Build the two from the same branch or the same release tag. `v0.4.0` is the firs
   explicit, honest state, never a made-up value. This is separate from the `--` shown for a stale or
   missing reading, which is a safety signal and stays. The complications are the standing example: a
   face can't show a value's age, so a stale value is published as no number and the label `--`
-  (`source/app/BgComplication.mc`).
+  (`source/app/BgComplication.mc`). The glucose complication's color bands are in mg/dL and can't follow
+  the user's unit, so with mmol/L it publishes only its label. Its trend arrows are ASCII (`^`, `/`, `->`),
+  because a face draws the label in its own font and a symbol that font lacks shows as `?` or nothing.
+
+## Code conventions
+
+The README's [How it fits together](README.md#how-it-fits-together) lists the modules in `source/app/`.
+
+- Each state module is the only writer of its `Storage` keys, which `Store.mc` names.
+- The app, the glance and the background service run as separate processes that share
+  `Application.Storage`, so a key that two of them write can be overwritten. Glance and background code
+  also have much smaller memory limits.
+- Views and delegates extend `FaView` and `FaDelegate`, so that `Banner` draws over every screen and takes
+  a press first. `Nav` holds the screen order and the bolus flow's pushes.
+- Every jungle type-checks at strict (level 3). A
+  `(:typecheck([disableBackgroundCheck, disableGlanceCheck]))` annotation declares which process a module
+  runs in; it turns off no type check.
+- Check Connect IQ behavior against the SDK 9.2.0 docs and samples, at the manifests' `minSdkVersion`.
+- Match the phone's semantics. The phone↔watch link is where most bugs have been: test a change to it
+  against drops, retries, and lost, repeated or reordered messages.
+- Comments explain why (the confirm, staleness, a platform limit), not what changed.
 
 ## Keep it host-agnostic
 
@@ -101,6 +130,7 @@ commit must be pushed. A release bumps both and syncs the pin to the faBolus rel
 
 - Run `./scripts/check.sh`. Its `build` gate (`./scripts/build-and-test.sh`) needs the Connect IQ SDK
   and the simulator, so it runs locally, not in CI; `./scripts/setup.sh` makes the pre-push hook run it.
+  The contract checks and `beta-build.sh` expect a faBolus checkout at `../faBolus`.
 - Keep the confirm deliberate: at least two distinct, sustained actions, in sync between the touch and
   button flows in `source/app/BolusViews.mc`.
 - A dosing change (the calculator, the bolus request, its fields) gets extra review. The phone

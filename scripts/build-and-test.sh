@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
-# The Garmin build + unit-test harness (master-plan P6). This is a LOCAL developer gate, not a CI job,
-# and that is a recorded decision, not an omission — see the "Why local, not CI" note below and
-# .github/workflows/ci.yml.
+# The Garmin build + unit-test harness. This is a LOCAL developer gate, not a CI job, by design: see the
+# "Why local, not CI" note below and .github/workflows/ci.yml.
 #
 # It compiles every jungle and runs the Monkey C unit suite in the Connect IQ simulator. Run it before
 # opening a PR that touches Garmin code; CI cannot (it has no SDK and no display).
