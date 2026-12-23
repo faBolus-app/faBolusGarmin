@@ -1,14 +1,15 @@
 using Toybox.Graphics as Gfx;
 using Toybox.Lang;
 using Toybox.Math;
-using Toybox.Time;
-using Toybox.Time.Gregorian;
 using Toybox.System;
 using Toybox.WatchUi as Ui;
 
-// The digital clock with glucose under it.
+// The digital clock with glucose under it, and around them what the user chose (ClockPlaces).
 class ClockView extends FaView {
     function initialize() { FaView.initialize(); }
+
+    function onShow() as Void { ClockPlaces.showing = true; }
+    function onHide() as Void { ClockPlaces.showing = false; }
 
     function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
@@ -17,18 +18,53 @@ class ClockView extends FaView {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
-        var t = System.getClockTime();
-        drawDate(dc, cx, h * 0.18);
-        drawDigital(dc, cx, h * 0.35, t);
-        drawGlucose(dc, cx, h * 0.62, Gfx.FONT_NUMBER_MILD, h * 0.79, now);
+        // The places come first, so neither the time nor the glucose is ever covered by one.
+        if (Prefs.clockAnalog()) {
+            drawAnalog(dc, now);
+            return;
+        }
+        ClockPlaces.draw(dc, now);
+        drawDigital(dc, cx, ClockPlaces.partY("timeY", h), timeText());
+        drawGlucose(dc, cx, ClockPlaces.partY("glucoseY", h), Gfx.FONT_NUMBER_MILD, ClockPlaces.partY("ageY", h), now);
     }
 
-    // The day and date in small caps above the time ("SAT 1").
-    private function drawDate(dc as Gfx.Dc, cx as Lang.Numeric, cy as Lang.Numeric) as Void {
-        var d = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
-        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy, Gfx.FONT_XTINY, (d.day_of_week as Lang.String).toUpper() + " " + (d.day as Lang.Number).toString(),
-                    Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
+    // The hands go over the glucose, and under the places, whose small values a hand could hide.
+    private function drawAnalog(dc as Gfx.Dc, now as Lang.Number) as Void {
+        var w = dc.getWidth();
+        var time = clockTime();
+        var second = Prefs.clockSecondHand();
+        var hands = Prefs.clockHands();
+        ClockFace.drawDial(dc, Prefs.clockDial());
+        drawReading(dc, now);
+        ClockFace.drawHands(dc, hands, time, second, false);
+        // Again just around the reading, with the hands faint over it.
+        var box = ClockPlaces.readingBox(w);
+        dc.setClip(box[0], box[1], box[2], box[3]);
+        dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_BLACK);
+        dc.clear();
+        drawReading(dc, now);
+        ClockFace.drawHands(dc, hands, time, second, true);
+        dc.clearClip();
+        ClockPlaces.draw(dc, now);
+    }
+
+    private function drawReading(dc as Gfx.Dc, now as Lang.Number) as Void {
+        var w = dc.getWidth();
+        if (Prefs.clockGlucoseDial()) {
+            GlucoseDial.draw(dc, now);
+            return;
+        }
+        drawGlucose(dc, w / 2, ClockPlaces.partY("glucoseY", w), Gfx.FONT_NUMBER_MILD, ClockPlaces.partY("ageY", w), now);
+    }
+
+    function clockTime() as [Lang.Number, Lang.Number, Lang.Number] {
+        var t = System.getClockTime();
+        return [t.hour, t.min, t.sec];
+    }
+
+    function timeText() as [Lang.String, Lang.String] {
+        var t = System.getClockTime();
+        return digitalText(t.hour, t.min, System.getDeviceSettings().is24Hour);
     }
 
     // 12- or 24-hour as the watch is set.
@@ -40,9 +76,8 @@ class ClockView extends FaView {
         return [hr.format("%d") + ":" + minute.format("%02d"), suffix];
     }
 
-    private function drawDigital(dc as Gfx.Dc, cx as Lang.Numeric, cy as Lang.Numeric, t as System.ClockTime) as Void {
+    private function drawDigital(dc as Gfx.Dc, cx as Lang.Numeric, cy as Lang.Numeric, text as [Lang.String, Lang.String]) as Void {
         var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
-        var text = digitalText(t.hour, t.min, System.getDeviceSettings().is24Hour);
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
         dc.drawText(cx, cy, Gfx.FONT_NUMBER_HOT, text[0], vc);
         // AM/PM small, beside the time's top right, so the time stays centred.
