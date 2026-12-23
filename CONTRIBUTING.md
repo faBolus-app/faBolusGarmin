@@ -9,11 +9,7 @@ and is for experimental and demonstration use.
 ## Branches and releases
 
 `main` is the development branch, and the watch app on it goes with the phone app on faBolus's `main`.
-Build the two from the same branch or the same release tag. `v0.4.0` is the first release of the rebuilt
-app. `v1-final` tags the last watch app for the earlier phone app; the two versions don't talk to each
-other. `archive/*` tags keep retired work, among them builds for other devices
-(`archive/dev/garmin-devices`), an earlier watch face (`archive/experimental/2026-08-27`) and a
-direct-to-pump engine (`archive/dev/direct-ble`) that is not on `main`.
+Build the two from the same branch or the same release tag. `v0.4.0` is the first release.
 
 ## Device floor
 
@@ -53,8 +49,8 @@ relative to the screen's resolution. So adding a device is mostly a manifest ent
    Add the device to the README's "Supported device" line and say whether it was tested in the
    simulator only or on hardware.
 
-Only the Venu 3S is tested on hardware. Builds for other watches and Edge computers are kept on the
-`archive/dev/garmin-devices` tag; each needs testing on the device before it's called supported.
+Only the Venu 3S is tested on hardware. Any other device needs testing on the device itself before it's called
+supported.
 
 ### The two input models
 
@@ -78,8 +74,7 @@ them side by side, as it does `monkey.jungle` and `test.jungle`:
 
 - **Watch face:** not built. The app has a clock screen (`ClockView`, with `ClockPlaces`, `ClockFace`
   and `ClockBolus`), but it is a screen of the watch app, not a Connect IQ watch face. Other faces can
-  show the app's complications. An earlier watch face, its own Connect IQ app, is on the
-  `archive/experimental/2026-08-27` tag. Edge computers have no watch face.
+  show the app's complications. Edge computers have no watch face.
 - **Glance:** built into the app itself, through `FaBolusApp.getGlanceView()` and
   `source/app/FaBolusGlanceView.mc`, both annotated `(:glance)`. Because it's the same app, it reads
   the stored status directly.

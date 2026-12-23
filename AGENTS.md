@@ -8,7 +8,7 @@ release tags: [`CONTRIBUTING.md`](CONTRIBUTING.md#branches-and-releases).
 ## Safety
 
 - The phone is the authority. This app **requests**; it does not dose on its own. There is **no**
-  direct-to-pump or direct-to-CGM engine (an earlier one is on the `archive/dev/direct-ble` tag).
+  direct-to-pump or direct-to-CGM engine.
 - Bolus confirm is a deliberate gesture per device (touch 1-2-3 / two-button hold). Don't weaken it.
   It is one explicit gesture, not a second host confirmation. The phone recomputes the dose from carbs,
   refuses it if it differs from the watch's estimate, and the pump's own limits govern.
@@ -40,8 +40,7 @@ any other version is shown as "update", never read.
 - `contract/`: the vendored phone↔watch contract (see above).
 - Jungles: `monkey.jungle` + `manifest.xml` (the app, the one build), `test.jungle` +
   `manifest-test.xml` (the unit suite).
-- **venu3s** is the sole build target and the sole hardware-validated device. Builds for other devices
-  are on the `archive/dev/garmin-devices` tag.
+- **venu3s** is the sole build target and the sole hardware-validated device.
 - `tests/`: the Monkey C unit suite (run locally; CI has no SDK). `scripts/gen-test-resources.sh` turns
   `contract/` into the suite's resources under `tests/generated/` (git-ignored).
 

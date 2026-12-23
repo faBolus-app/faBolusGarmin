@@ -187,8 +187,7 @@ wrong tree.
 
 ## [v0.4.0] — 2026-11-01
 
-The watch app rebuilt for the new faBolus phone app, faBolus 0.4.0. The last build for the earlier phone
-app is tagged `v1-final`.
+The watch app rebuilt for the new faBolus phone app, faBolus 0.4.0.
 
 ### Changed
 
@@ -217,7 +216,6 @@ app is tagged `v1-final`.
 - The second build for a public store listing. There's one build, which you sideload or upload as your own
   private beta, and the watch calls it "faBolus".
 
-## [v0.1.0] — 2026-07-20
+## Before v0.4.0
 
-The first tagged build of the watch app for the earlier phone app: glance, history, alerts and details
-screens, and the bolus confirm (1-2-3 on touch, a two-button hold on button watches).
+An earlier watch app, for the earlier phone app, isn't part of this repository.

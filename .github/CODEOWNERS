@@ -20,15 +20,9 @@
 /source/app/BolusFlow.mc            @zgranowitz
 /source/app/Calculator.mc           @zgranowitz
 
-# NARROW-MAIN (2026-08-27): the paused direct-pump + direct-cgm BLE engines have been removed from main
-# and live on the dev/direct-ble + experimental branches only, so there is no /direct-pump/ path on main
-# to own here. (The most safety-critical code — it signs/sends real pump commands and must stay byte-exact
-# vs the pumpX2 oracle — is owned on those branches.)
-
 # CI, the branch model, governance, and licensing — changes to how the project proves and attributes
 # itself.
 /.github/                           @zgranowitz
-/BRANCHES.md                        @zgranowitz
 /CONTRIBUTING.md                    @zgranowitz
 /AGENTS.md                          @zgranowitz
 /NOTICE.md                          @zgranowitz
