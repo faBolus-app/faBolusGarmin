@@ -1,7 +1,7 @@
 <!--
 faBolusGarmin is the Garmin watch app for faBolus, an experimental insulin-pump app (not a medical device,
 not FDA-cleared). The watch never doses on its own: it requests, and the phone checks every request.
-Fill in what applies; delete what doesn't. See CONTRIBUTING.md and AGENTS.md.
+Fill in what applies; delete what doesn't. See CONTRIBUTING.md.
 -->
 
 ## What & why

@@ -22,7 +22,7 @@ ignores:
   - "site/**"
   - "legacy/**"
   - "vendor/**"
-  # Agent tooling, and a symlink to the Connect IQ SDK outside the repo.
+  # Local tooling and worktrees, not in the repository.
   - ".claude/**"
   # CI checks faBolus out here to read the contract schema.
   - "_faBolus/**"

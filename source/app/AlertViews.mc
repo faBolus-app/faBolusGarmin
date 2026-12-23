@@ -262,7 +262,7 @@ class AlertNoticeView extends FaView {
             dc.drawText(cx, bodyTop + bodyH / 2, Gfx.FONT_XTINY,
                         Gfx.fitTextToArea(body, Gfx.FONT_XTINY, w * 0.80, bodyH, true), vc);
         }
-        // A pump with no screen: the phone's Dismiss, as Tandem's Mobi app words it.
+        // A pump with no screen: the button is the phone's Dismiss.
         if (clear) {
             if (Status.noPumpScreen()) {
                 drawButton(dc, "Dismiss", "START: dismiss");

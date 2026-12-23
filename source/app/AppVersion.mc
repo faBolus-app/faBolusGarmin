@@ -1,6 +1,6 @@
 using Toybox.Lang;
 
-// THE single runtime source of truth for this watch app's version, surfaced as a Details row so the owner
+// THE single runtime source of truth for this watch app's version, surfaced as a Details row so the user
 // can tell WHICH BUILD IS ON THE WRIST while debugging. That is the entire point of it: before this,
 // faBolusGarmin carried no version anywhere, so two watch builds were indistinguishable at a glance and a
 // device report could not be tied to a specific binary.

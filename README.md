@@ -104,12 +104,12 @@ with `./scripts/beta-build.sh`. [`docs/BUILDING.md`](docs/BUILDING.md) covers bo
 - [docs/BUILDING.md](docs/BUILDING.md): sideload, private beta and release builds.
 - [docs/SECURITY.md](docs/SECURITY.md): the remote-bolus threat notes.
 - [contract/README.md](contract/README.md): the phone↔remote protocol (vendored from faBolus).
-- [AGENTS.md](AGENTS.md): working notes for contributors and coding agents.
+- [docs/SBOM.md](docs/SBOM.md) and [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md): components and their licenses.
 
 ## Related
 
 - [faBolus](https://github.com/faBolus-app/faBolus): the iPhone app, and the contract this watch app
-  speaks. Its [ARCHITECTURE.md](https://github.com/faBolus-app/faBolus/blob/main/ARCHITECTURE.md)
+  speaks. Its [How it works](https://fabolus.org/architecture/) page
   explains how the phone and its remotes fit together.
 - [TandemKit](https://github.com/faBolus-app/TandemKit): the pump protocol library the phone uses.
 
@@ -117,4 +117,4 @@ with `./scripts/beta-build.sh`. [`docs/BUILDING.md`](docs/BUILDING.md) covers bo
 
 The code is MIT-licensed (see [LICENSE](LICENSE)). **faBolus™** is a trademark of Zev Granowitz; the
 license covers the source code, not the name or branding. See [NOTICE.md](NOTICE.md) and
-[THIRD_PARTY.md](THIRD_PARTY.md).
+[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

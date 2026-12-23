@@ -306,7 +306,7 @@ module CalculatorTest {
         Support.eq(BolusEntryView.previewLine(Support.NOW), "4.25 U or 6.00 U");
         Support.eq(Calculator.messageText(Calculator.message(90, 40, 110, 1250, 0, 0) as Lang.String),
                    "Below target: no bolus");
-        // A reduction that leaves a dose isn't explained, as in Tandem's app.
+        // A reduction that leaves a dose isn't explained.
         Support.eq(Calculator.message(90, 40, 110, 1250, 45, 4250), null);
         // Above target, IOB covering the correction and enough to take 120 under 70: it may drop low.
         Support.eq(Calculator.message(120, 40, 110, 1500, 45, 6000), "iobLow");

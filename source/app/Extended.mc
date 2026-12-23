@@ -1,6 +1,6 @@
 using Toybox.Lang;
 
-// An extended bolus's rules, as the phone has them (faBolusCore ExtendedBolus, after Tandem's Mobi app): part of
+// An extended bolus's rules, as the phone has them (faBolusCore ExtendedBolus): part of
 // the food's insulin now with the whole correction, the rest spread over a duration. Offered only where the
 // status says the pump takes one from the watch (Status.extendedOffer), which also gives the longest duration
 // and the pump's step. In whole milliunits and seconds: the phone refuses any split but its own, and every row of

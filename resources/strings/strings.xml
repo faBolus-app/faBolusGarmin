@@ -3,7 +3,7 @@
     <string id="ComplicationLong">Blood Glucose</string>
     <string id="ComplicationShort">BG</string>
     <string id="ComplicationFaceIt">faBolus BG</string>
-    <!-- Phase 20 (F1, D-02): labels for the three user-assignable pump-status complication slots
+    <!-- Labels for the three user-assignable pump-status complication slots
          (display only). The slot content (IOB / reservoir / pump battery / basal rate) is chosen by a
          phone-owned setting synced to the watch; the config-menu label is a static ordinal (slot N = the
          Nth field the user selected on the phone). -->

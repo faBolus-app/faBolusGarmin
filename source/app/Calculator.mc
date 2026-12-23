@@ -44,7 +44,7 @@ module Calculator {
     }
 
     // The same total with carbs off on the pump: the food entry is insulin, `foodMU`, the food's part as it
-    // is, with no carb ratio (faBolusCore BolusMath.estimate(foodUnits:)), as Tandem's apps take it then.
+    // is, with no carb ratio (faBolusCore BolusMath.estimate(foodUnits:)).
     function foodTotalUnits(foodMU as Lang.Number, glucose as Lang.Number?, isf as Lang.Number,
                             target as Lang.Number, iobMU as Lang.Number) as Lang.Double? {
         return fromFood(dp((foodMU > 0 ? foodMU : 0).toDouble() / 1000.0d), glucose, isf, target, iobMU);
@@ -101,8 +101,8 @@ module Calculator {
     // for nothing to say. Under 70, what the low did to the total of `doseMU` for `carbs`: "lowNoCarbs",
     // "lowNone" (no bolus) or "lowReduced". "reduced": below target, the dose reduced to nothing; "iobLow":
     // on target with IOB, or IOB that may take the glucose under 70; "iobCovers": above target, IOB more
-    // than the correction. As Tandem's app chooses them. `doseMU` is the calculator's total before it's
-    // rounded down to the pump's step, as the phone judges it: a total under one step still isn't "no bolus".
+    // than the correction. `doseMU` is the calculator's total before it's rounded down to the pump's step, as
+    // the phone judges it: a total under one step still isn't "no bolus".
     function message(glucose as Lang.Number?, isf as Lang.Number, target as Lang.Number, iobMU as Lang.Number,
                      carbs as Lang.Number, doseMU as Lang.Number or Lang.Double) as Lang.String? {
         if (glucose == null || !correctable(glucose) || isf <= 0 || target < TARGET_MIN || target > TARGET_MAX) {

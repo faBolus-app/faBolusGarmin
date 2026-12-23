@@ -3,7 +3,7 @@
 #
 # faBolusGarmin ships no vendored third-party runtime source, so (unlike faBolus's package-oriented
 # check) this asserts the small, real surface it does have:
-#   (1) the licensing/attribution files all exist (LICENSE, NOTICE.md, THIRD_PARTY.md, docs/SBOM.md);
+#   (1) the licensing/attribution files all exist (LICENSE, NOTICE.md, docs/THIRD_PARTY.md, docs/SBOM.md);
 #   (2) every barrel a shipping manifest depends on (<iq:depends name="…">) has a row in the SBOM —
 #       catches a new bundled barrel slipping in undocumented;
 #   (3) each third-party upstream attributed in NOTICE.md (pumpX2, LoopKit) also appears in the SBOM
@@ -18,7 +18,7 @@ SBOM="docs/SBOM.md"
 fail=0
 
 # (1) required licensing/attribution files
-for f in LICENSE NOTICE.md THIRD_PARTY.md "$SBOM"; do
+for f in LICENSE NOTICE.md docs/THIRD_PARTY.md "$SBOM"; do
   if [ ! -f "$f" ]; then
     echo "MISSING: $f is required for the provenance chain"; fail=1
   fi
