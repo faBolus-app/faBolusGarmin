@@ -28,24 +28,12 @@ class ClockView extends FaView {
         drawGlucose(dc, cx, ClockPlaces.partY("glucoseY", h), Gfx.FONT_NUMBER_MILD, ClockPlaces.partY("ageY", h), now);
     }
 
-    // The hands go over the glucose, and under the places, whose small values a hand could hide.
+    // The hands go over everything, solid: what one hides for a while is on the other screens too.
     private function drawAnalog(dc as Gfx.Dc, now as Lang.Number) as Void {
-        var w = dc.getWidth();
-        var time = clockTime();
-        var second = Prefs.clockSecondHand();
-        var hands = Prefs.clockHands();
         ClockFace.drawDial(dc, Prefs.clockDial());
         drawReading(dc, now);
-        ClockFace.drawHands(dc, hands, time, second, false);
-        // Again just around the reading, with the hands faint over it.
-        var box = ClockPlaces.readingBox(w);
-        dc.setClip(box[0], box[1], box[2], box[3]);
-        dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_BLACK);
-        dc.clear();
-        drawReading(dc, now);
-        ClockFace.drawHands(dc, hands, time, second, true);
-        dc.clearClip();
         ClockPlaces.draw(dc, now);
+        ClockFace.drawHands(dc, Prefs.clockHands(), clockTime(), Prefs.clockSecondHand());
     }
 
     private function drawReading(dc as Gfx.Dc, now as Lang.Number) as Void {

@@ -1,4 +1,5 @@
 using Toybox.Application.Storage;
+using Toybox.Communications as Comm;
 using Toybox.Background;
 using Toybox.Lang;
 using Toybox.System;
@@ -318,14 +319,34 @@ module LateMessageTest {
         Support.eq(appRun() + bgRun(bg) + bgRun(bg) + appRun(), 1);
         return true;
     }
+
+    // The system can hand over a message with nothing in it, or no message at all, as a Venu 3S did: neither ends
+    // the service, or the open app, and both ask the phone again.
+    (:test)
+    function anEmptyMessageIsAskedForAgain(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        var bg = new PostRecorder();
+        bg.onPhoneAppMessage(null as Comm.PhoneAppMessage);
+        Support.eq(bg.asks, 1);
+        bg.onPhoneMessage(null as Comm.PhoneAppMessage);
+        Support.eq(bg.asks, 1);
+        Support.eq(bg.posts.size(), 0);
+        Link.testSent = [];
+        Controller.phoneMessage(null as Comm.PhoneAppMessage);
+        Support.eq(Support.sentKinds(), ["poll"]);
+        return true;
+    }
 }
 
-// The background service with its notification posts recorded.
+// The background service with its notification posts, and its asks for a status, recorded.
 (:typecheck([disableBackgroundCheck, disableGlanceCheck]))
 class PostRecorder extends BgServiceDelegate {
     var posts as Lang.Array = [];
 
     function initialize() { BgServiceDelegate.initialize(); }
+
+    var asks as Lang.Number = 0;
+    function ask() as Void { asks += 1; }
 
     // Each post's subtitle alert and body, as posted.
     var shown as Lang.Array = [];

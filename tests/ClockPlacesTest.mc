@@ -268,20 +268,28 @@ module ClockPlacesTest {
         return true;
     }
 
-    // A hand's tip counts as hidden only behind a place in use, and every place stays on the round screen.
+    // Every place on the analog face stays inside the dial's marks, and clear of the others and the glucose's dial, but
+    // for the bottom one, which reaches into the gap in that dial's scale.
     (:test)
-    function aHiddenTipIsFound(logger as Test.Logger) as Lang.Boolean {
-        Support.connected();
-        Test.assert(Prefs.accept(Support.payloadOf(Rez.JsonData.fixture_config_clock_analog), NOW));
-        Test.assert(ClockPlaces.covers(195, 60, 390));
-        Test.assert(!ClockPlaces.covers(61, 195, 390));
-        for (var i = 0; i < ClockPlaces.NAMES.size(); i += 1) {
-            var at = ClockPlaces.ANALOG[ClockPlaces.NAMES[i]] as Lang.Array<Lang.Float>;
-            var dx = at[0] - 0.5;
-            var dy = at[1] - 0.5;
-            Test.assertMessage(Math.sqrt(dx * dx + dy * dy) + at[2] < 0.46, ClockPlaces.NAMES[i]);
+    function theAnalogPlacesFit(logger as Test.Logger) as Lang.Boolean {
+        var spots = ["dial"] as Lang.Array<Lang.String>;
+        spots.addAll(ClockPlaces.NAMES);
+        for (var i = 0; i < spots.size(); i += 1) {
+            var at = ClockPlaces.ANALOG[spots[i]] as Lang.Array<Lang.Float>;
+            if (i > 0) { Test.assertMessage(apart(at, [0.5, 0.5, 0.0]) + at[2] < 0.44, spots[i]); }
+            for (var k = 0; k < i; k += 1) {
+                var other = ClockPlaces.ANALOG[spots[k]] as Lang.Array<Lang.Float>;
+                var gap = "bottom".equals(spots[i]) && k == 0;
+                Test.assertMessage(gap || apart(at, other) > at[2] + other[2], spots[i] + " " + spots[k]);
+            }
         }
         return true;
+    }
+
+    function apart(a as Lang.Array<Lang.Float>, b as Lang.Array<Lang.Float>) as Lang.Float {
+        var dx = a[0] - b[0];
+        var dy = a[1] - b[1];
+        return Math.sqrt(dx * dx + dy * dy).toFloat();
     }
 
     // The glucose dial's marker stays on its scale, and the scale is the chart's.

@@ -21,6 +21,11 @@ class BgServiceDelegate extends System.ServiceDelegate {
         Prefs.load(Status.revision());
         keepPhoneEvent();
         BgComplication.publish(now);
+        ask();
+    }
+
+    // Asks the phone for a status, which onPhoneMessage takes. Separate so tests can record it.
+    function ask() as Void {
         // Whatever the watch's Bluetooth flag says: it can say no phone while the phone's messages arrive.
         // With no phone, the listener's onError ends the service.
         Comm.registerForPhoneAppMessages(method(:onPhoneMessage));
@@ -47,15 +52,25 @@ class BgServiceDelegate extends System.ServiceDelegate {
     // The answers to the poll: a config (when the poll named another revision) is saved, and the service
     // keeps waiting for the status, which ends it. Anything else is ignored.
     function onPhoneMessage(msg as Comm.PhoneAppMessage) as Void {
-        var data = msg.data;
+        var data = dataOf(msg);
         if (apply(data) && Wire.kindOf(data) == Wire.STATUS) { finish(); }
     }
 
-    // A message that woke the service. There's nothing to wait for after it.
+    // What a message holds, or null. The system can wake the service for a message and hand it none, which a real
+    // Venu 3S did: reading `data` of that ends the process, and the alert it brought with it.
+    static function dataOf(msg as Comm.PhoneAppMessage?) as Lang.Object? { return (msg != null) ? msg.data : null; }
+
+    // A message that woke the service. There's nothing to wait for after it, unless it came empty: whatever the
+    // phone sent is then asked for again, now rather than at the next five-minute run.
     function onPhoneAppMessage(msg as Comm.PhoneAppMessage) as Void {
         Status.load();
         Prefs.load(Status.revision());
-        if (apply(msg.data)) {
+        var data = dataOf(msg);
+        if (data == null) {
+            ask();
+            return;
+        }
+        if (apply(data)) {
             finish();
         } else {
             Background.exit(null);
