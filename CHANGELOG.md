@@ -42,7 +42,6 @@ wrong tree.
   bolus during an extended bolus's later part, the button is Bolus beside Cancel. The app tells the phone it
   handles such a pump (`noScreenPump` on its poll and every bolus request); the phone refuses one to an older
   watch app.
-
 - An alert repeating on the phone until acknowledged (a pump with no screen of its own, or an unknown bolus
   outcome) must be answered: its card closes only by its button, Clear on pump where the watch may clear it
   (which acknowledges it too), else Acknowledge, which sends the contract's `alertAction` `acknowledge` and
@@ -51,6 +50,26 @@ wrong tree.
   The bolus's Cancel is never behind it: while a bolus goes or may start, or over the bolus entry, confirm or
   request screen, BACK or a swipe closes it ("swipe to the bolus"), sending nothing, and the alert stays
   listed and repeating on the phone.
+- The phone's missed-meal alert reaches the watch with its actions. Its card has one Bolus button, which
+  opens the watch's own bolus entry (or goes back to one the card came up over, keeping what was dialed);
+  a swipe or BACK dismisses it. Either answer is sent as the contract's `alertAction`, and the phone
+  withdraws the alert. The alert never doses: the bolus is confirmed like any other.
+- The confirmations the phone asks before a dose (too many boluses, the maximum hourly bolus, low
+  insulin) are asked on the watch's request screen. Going on arms the same dose for the 1 → 2 → 3 (or the
+  holds) again, never sending by itself, and the new request names what was confirmed.
+- From 70 mg/dL up, when a correction changes the dose, the watch asks before arming: "Add a correction?"
+  above the target, "Reduce the bolus?" below it, each answer naming the whole dose it gives. A stale
+  reading is asked about the same way. With no reading, one too old to include, or one the pump cautions
+  against, the dose is carbs only and nothing is asked. The confirm screen shows the dose's split.
+- With carbs off on the pump, the calculator takes the food as insulin units ("Food"), and the request
+  carries it as `foodMU` in place of carbs.
+- The app draws its own banner over every screen in place of the system toast: a note goes after 3
+  seconds, and a warning ("Stop it on the pump") stays until a press closes it, a press that does nothing
+  else. Most results show on the screen itself instead.
+- A suspended pump shows on the main screens: the bolus button says "Suspended", or a chip says "Pump
+  suspended", and the bolus entry says so above the number.
+- The glucose chart draws dots or a line, as the phone's plot style says (the config's
+  `glucose.plotStyle`).
 - Opening the app, a tap, a swipe or a button press is reported with the next poll (`userActed`), which the
   phone sends a pump that tracks it as an interaction (a Mobi's Auto-Off timer). Staying open or refreshing
   never is, and the background service's poll never says it.
@@ -83,6 +102,14 @@ wrong tree.
 
 ### Changed
 
+- The calculator corrects from a reading of 20 to 600 mg/dL, as the phone's does; outside that range a
+  calculated dose is carbs only.
+- A cancel shows as in hand ("Cancelling") for up to 180 s, the phone's worst case, or until the bolus
+  stops, and after 5 s with the bolus still going the screen says to use the pump.
+- An alert card whose alert leaves the phone's status says "Cleared" and closes itself. With the app
+  closed, the background service posts one notification naming every alert, since each Connect IQ
+  notification replaces the one before.
+- On a pump with no screen of its own, an alert card's button says Dismiss rather than Clear on pump.
 - With the app closed, a new alert's notification is posted before the complication is updated, so nothing the
   complication does can delay or lose it. The five-minute background run also puts back the registration that lets
   the phone's messages wake the app, should it ever be gone.
@@ -110,6 +137,11 @@ wrong tree.
 
 ### Fixed
 
+- After an app update, the watch asks the phone for its config again rather than keep the earlier build's
+  reading of it.
+- A phone heard from in the last minute counts as reachable even when the watch's Bluetooth flag says it
+  isn't, and the app polls at once when the phone comes back in reach. Opening the bolus entry asks the
+  phone for a fresh status.
 - The background service no longer ends when the watch wakes it for a phone message and hands it none, which lost
   the alert that woke it until the next five-minute run. It asks the phone again at once, as does the open app.
 - The Details screen shows only the rows chosen on the phone (the config's `detailRows`). The alert count and

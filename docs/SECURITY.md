@@ -17,7 +17,7 @@ performed the confirm: a compromised Connect IQ app could complete any client-si
 two-phase token exchange) programmatically. The only control that truly proves a human gesture is a
 **confirmation on the phone**, which changes the wrist remote's core value (dose without reaching for the
 phone). Whether to force it, offer it as an option, or leave it off for Garmin is a **product decision**,
-not a mechanical fix, so it is left to the owner.
+not a mechanical fix, so it is still open.
 
 **What already mitigates the sub-threats:**
 
@@ -53,3 +53,8 @@ wrong dose, wrong device, mutated payload, reconnect mid-flow, and a successful 
 - Staleness is judged from the measurement time and the phone's windows, and kept across restarts; a
   value of unknown age is stale.
 - On touch devices, one tap is handled once, never by two handlers.
+- An alert's actions never dose. The missed-meal alert's Bolus opens the watch's bolus entry, and that
+  bolus needs the same confirm and the same phone checks as any other.
+- On a pump with no screen of its own (a Mobi), an unknown bolus outcome blocks new boluses. The watch can
+  ask for a review and clear the block only while the phone's pump reading is under two minutes old, and
+  the phone clears only the outcomes that review listed.

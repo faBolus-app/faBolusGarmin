@@ -1,9 +1,9 @@
 # AGENTS.md — faBolusGarmin
 
-Working notes for agents and humans. Garmin (Connect IQ / Monkey C) remote for faBolus — a thin
-remote that relays confirmed commands to the iPhone host, which owns the pump. Experimental, not
-FDA-cleared. Companion map: [`llms.txt`](llms.txt). Branches: [faBolus `BRANCHES.md`](https://github.com/faBolus-app/faBolus/blob/main/BRANCHES.md);
-the local [`BRANCHES.md`](BRANCHES.md) points there.
+Working notes for agents and humans. faBolusGarmin is the Garmin (Connect IQ / Monkey C) remote for
+faBolus: a thin remote that relays confirmed commands to the iPhone host, which owns the pump (a Tandem
+t:slim X2 or Mobi). Experimental, not FDA-cleared. Companion map: [`llms.txt`](llms.txt). Branches and
+release tags: [`CONTRIBUTING.md`](CONTRIBUTING.md#branches-and-releases).
 
 ## Safety
 
@@ -24,21 +24,25 @@ any other version is shown as "update", never read.
 
 ## Layout
 
-- `source/app/` — one module per concern, each the only writer of its `Storage` keys (`Store.mc` names
+- `source/app/`: one module per concern, each the only writer of its `Storage` keys (`Store.mc` names
   them): `Link` (the phone link: polling, backoff, transmit), `Wire` (messages), `Inbound` (dispatch),
-  `Status`, `Prefs`, `History`, `Alerts`, `BolusFlow` (the bolus request and its outcome), `Calculator`,
-  `Display`; the views and delegates, which extend `FaView`/`FaDelegate` so `Banner` (the app's own
-  notes and warnings, in place of the system toast) draws over every screen and takes a press first;
+  `Status`, `Prefs` (the phone's config), `History`, `Alerts` (including the alert actions: clear,
+  dismiss, acknowledge, the missed-meal alert's Bolus), `BolusFlow` (the bolus request and its outcome),
+  `Calculator`, `Extended` (a Mobi's extended bolus split), `OddCarbs` (Tia mode), `Review` (a Mobi's
+  unknown-outcome review and clear), `Display`; `Nav` (the screen order and the bolus flow's pushes);
+  the views and delegates (`MainViews`, `BolusViews`, `ExtendedViews`, `ReviewViews`, `AlertViews`,
+  `InfoViews`), which extend `FaView`/`FaDelegate` so `Banner` (the app's own notes and warnings, in
+  place of the system toast) draws over every screen and takes a press first;
   `ClockPlaces` (what the user put around the clock screen's time and glucose, drawn by the app: not the
   complications other watch faces show), `ClockFace` (its analog dial and hands, and `GlucoseDial`), and
   `ClockBolus` (a bolus as a drop at the place chosen for it: its check only for an outcome of `delivered`);
   `BgService`/`BgComplication` (background) and `FaBolusGlanceView` (glance).
-- `contract/` — the vendored phone↔watch contract (see above).
+- `contract/`: the vendored phone↔watch contract (see above).
 - Jungles: `monkey.jungle` + `manifest.xml` (the app, the one build), `test.jungle` +
   `manifest-test.xml` (the unit suite).
 - **venu3s** is the sole build target and the sole hardware-validated device. Builds for other devices
   are on the `archive/dev/garmin-devices` tag.
-- `tests/` — Monkey C unit suite (run locally; CI has no SDK). `scripts/gen-test-resources.sh` turns
+- `tests/`: the Monkey C unit suite (run locally; CI has no SDK). `scripts/gen-test-resources.sh` turns
   `contract/` into the suite's resources under `tests/generated/` (git-ignored).
 
 Sibling repos: `../faBolus`, `../TandemKit`. `scripts/beta-build.sh`, `scripts/sync-contract.sh`,
