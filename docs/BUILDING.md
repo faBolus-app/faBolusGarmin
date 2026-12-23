@@ -7,11 +7,14 @@ phone app targets by default), and two ways to put it on your watch. The step-by
 
 ## Prerequisites
 
-- Connect IQ SDK (currently 9.2.0). `MONKEYC` below points at its `bin/monkeyc`.
+- The [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) (currently 9.2.0), installed with
+  Garmin's SDK Manager. `MONKEYC` below points at its `bin/monkeyc`.
 - A Garmin developer key (`.der`). Keep it: a private beta must be uploaded with the same key every time.
 
+On a Mac, the SDK Manager installs each SDK in its own folder, so name the one you use:
+
 ```sh
-MONKEYC="$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-9.2.0-2026-06-09-92a1605b2/bin/monkeyc"
+MONKEYC="$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks/<connectiq-sdk-folder>/bin/monkeyc"
 KEY="$HOME/garmin_dev_key.der"
 ```
 

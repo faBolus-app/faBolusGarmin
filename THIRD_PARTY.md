@@ -1,4 +1,4 @@
-# Third-party notices — faBolusGarmin
+# Third-party notices for faBolusGarmin
 
 This file is the findable **index** to faBolusGarmin's licensing and attribution. The authoritative
 prose stays in `NOTICE.md`; the machine-checkable component table stays in `docs/SBOM.md`.
@@ -23,5 +23,5 @@ calculator, from **pumpX2**'s `BolusCalculator` (MIT, © 2022 James Woglom) and 
 round-down (MIT, © 2018 and © 2020 LoopKit Authors). Its test rows in `contract/bolus_oracle_fixtures.jsonl`
 are that pumpX2 calculator's outputs.
 
-The **faBolus™** name is a trademark of Zev Granowitz — the MIT license covers the code, not the name or
+The **faBolus™** name is a trademark of Zev Granowitz. The MIT license covers the code, not the name or
 branding.

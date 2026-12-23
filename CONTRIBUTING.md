@@ -1,11 +1,15 @@
 # Contributing to faBolusGarmin
 
 faBolusGarmin is the Garmin watch app for faBolus, a remote that speaks the phone↔remote contract in
-`contract/`. Contributions are welcome by pull request into `main` (see
-[BRANCHES.md](BRANCHES.md)).
+`contract/`. Contributions are welcome by pull request into `main`.
 
-faBolusGarmin is experimental, in-development software — not a medical device and not FDA-cleared, for
-experimental and demonstration use.
+faBolusGarmin is experimental, in-development software. It is not a medical device and not FDA-cleared,
+and is for experimental and demonstration use.
+
+## Branches and releases
+
+`main` is the development branch, and the watch app on it goes with the phone app on faBolus's `main`.
+Build the two from the same branch or the same release tag. `v0.4.0` is the first release.
 
 ## Device floor
 
@@ -21,18 +25,19 @@ experimental and demonstration use.
 
 - The watch is a thin remote. Everything it sends and receives is the shared contract in `contract/`
   (protocol version 2). Don't bake assumptions about a specific pump or host into the phone link.
-- `Link` is the one seam for transports — add transports there and leave the UI and the state modules
+- `Link` is the one seam for transports: add transports there and leave the UI and the state modules
   untouched.
 
 ## Add support for another Garmin device
 
-The app adapts to the device **at runtime** — `Nav.isTouch()` (`source/app/Nav.mc`) reads
-`System.getDeviceSettings()` and every screen chooses its input model from it. Layout is already resolution-relative. So adding a device is mostly a manifest entry, not a
-rewrite:
+The app adapts to the device **at runtime**: `Nav.isTouch()` (`source/app/Nav.mc`) reads
+`System.getDeviceSettings()`, and every screen chooses its input model from it. Layout is already
+relative to the screen's resolution. So adding a device is mostly a manifest entry, not a rewrite:
 
 1. **Declare the product (usually all you need).** Add `<iq:product id="<deviceId>"/>` to
-   `manifest.xml` (ids come from the Connect IQ SDK device manager). Build with `-d <deviceId>`.
-   Both input models are already implemented — nothing per-device to write.
+   `manifest.xml` and `manifest-test.xml` (ids come from the Connect IQ SDK device manager). Build
+   with `-d <deviceId>`. Both input models are already implemented, so there is nothing per-device to
+   write.
 2. **Cycling computers / devices with no watch face** (Edge, etc.) have no complication surface, so
    the complication *resource* must be dropped or the build fails. Add one line to `monkey.jungle`:
    `<deviceId>.resourcePath = resources`. The complication code is already runtime-guarded, and these
@@ -40,11 +45,12 @@ rewrite:
 3. **Launcher icon (optional polish).** If the default icon is upscaled for the device, add a
    correctly-sized `launcher_icon` via a resource-qualifier folder (`resources-<device>/drawables/…`).
 4. **Verify.** Run the device in the CIQ simulator, exercising bolus entry and the confirm with the
-   device's actual input (buttons if it's button-only), then on hardware; keep the unit suite green. Add the device to the README's "Supported devices" list and note simulator-only vs.
-   hardware-tested.
+   device's actual input (buttons if it's button-only), then on hardware; keep the unit suite green.
+   Add the device to the README's "Supported device" line and say whether it was tested in the
+   simulator only or on hardware.
 
-Only the Venu 3S is tested on hardware. Builds for other watches and Edge computers are kept on the
-`archive/dev/garmin-devices` tag; each needs testing on the device before it's called supported.
+Only the Venu 3S is tested on hardware. Any other device needs testing on the device itself before it's called
+supported.
 
 ### The two input models
 
@@ -52,7 +58,7 @@ Only the Venu 3S is tested on hardware. Builds for other watches and Edge comput
 
 - **Touch** (e.g. Venu 3S, edge 1040): tap the drawn controls; confirm by tapping **1 → 2 → 3** in
   order.
-- **Buttons** (e.g. fenix, Forerunner, edge 540): button-native, no on-screen cursor —
+- **Buttons** (e.g. fenix, Forerunner, edge 540): button-native, with no on-screen cursor.
   **UP/DOWN** adjust the bolus amount, **MENU** switches Units/Carbs, **START** delivers. The
   confirm is a deliberate **two-different-button hold**: hold **UP** ~1.5 s to arm, then hold
   **START** ~1.5 s to deliver (releasing early cancels). Never make the confirm a single repeatable
@@ -63,16 +69,17 @@ sustained actions), and keep the touch and button flows in sync in `source/app/B
 
 ## Add a watch face or another Connect IQ app type
 
-Each Connect IQ app type is a separate app (its own manifest + jungle), so the repo keeps them side
-by side (like `monkey.jungle` / `test.jungle`):
+Each Connect IQ app type is a separate app with its own manifest and jungle, so the repository would keep
+them side by side, as it does `monkey.jungle` and `test.jungle`:
 
-- **Watch face** — not in this app. An earlier one, its own Connect IQ app (`watchface/` plus a
-  manifest and jungle pair), is on the `archive/experimental/2026-08-27` tag. Watches only — Edge has
-  no watch face.
-- **Glance** — built into the remote app itself: `FaBolusApp.getGlanceView()` +
-  `source/app/FaBolusGlanceView.mc`, both annotated `(:glance)`. Because it's the same app it reads
-  the stored status directly, so it shows a real reading with no extra wiring.
-- **Widget** — not built; add it the same way (its own `manifest-*.xml` + `*.jungle` + source dir).
+- **Watch face:** not built. The app has a clock screen (`ClockView`, with `ClockPlaces`, `ClockFace`
+  and `ClockBolus`), but it is a screen of the watch app, not a Connect IQ watch face. Other faces can
+  show the app's complications. Edge computers have no watch face.
+- **Glance:** built into the app itself, through `FaBolusApp.getGlanceView()` and
+  `source/app/FaBolusGlanceView.mc`, both annotated `(:glance)`. Because it's the same app, it reads
+  the stored status directly.
+- **Widget:** not built. It would be added the same way, with its own `manifest-*.xml`, `*.jungle` and
+  source folder.
 
 ## The contract (don't let it drift)
 
