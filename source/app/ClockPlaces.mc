@@ -427,8 +427,13 @@ module ClockPlaces {
     } as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >;
     const NAMES = ["top", "topLeft", "topRight", "left", "right", "bottomLeft", "bottomRight", "bottom"];
 
+    const CORNERS_ONLY = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
+
     function cornersUsed() as Lang.Boolean {
         var chosen = Prefs.clockPlaces();
+        // A corner kept for a bolus counts while there is none, so nothing moves when one starts.
+        var drop = Prefs.clockBolus();
+        if (drop != null && CORNERS_ONLY.indexOf(drop) >= 0) { return true; }
         return chosen.hasKey("topLeft") || chosen.hasKey("topRight") || chosen.hasKey("bottomLeft") || chosen.hasKey("bottomRight");
     }
 
@@ -453,10 +458,17 @@ module ClockPlaces {
         var chosen = Prefs.clockPlaces();
         var layout = layout();
         var analog = Prefs.clockAnalog();
+        var bolusAt = Prefs.clockBolus();
+        var bolus = (bolusAt != null) ? ClockBolus.current(now) : null;
         for (var i = 0; i < NAMES.size(); i += 1) {
             var name = NAMES[i];
             var c = chosen[name];
             var at = layout[name];
+            // A bolus takes its place's circle or line while it shows.
+            if (bolus != null && name.equals(bolusAt) && at instanceof Lang.Array) {
+                ClockBolus.draw(dc, dc.getWidth() * at[0], dc.getHeight() * at[1], dc.getWidth() * at[2], bolus);
+                continue;
+            }
             if (!(c instanceof Lang.Array) || !(at instanceof Lang.Array)) { continue; }
             var x = dc.getWidth() * at[0];
             var y = dc.getHeight() * at[1];
@@ -637,6 +649,14 @@ module ClockPlaces {
         var icon = !style.equals("value") && !letters;
         var gap = icon ? 32 : 0;
         var text = (letters && !r.known) ? (r.icon.substring(1, r.icon.length()) as Lang.String) + " --" : r.line;
+        var font = lineFont(dc, y, text, gap);
+        if (icon) { drawIcon(dc, x - dc.getTextWidthInPixels(text, font) / 2 - 2, y, r, 1); }
+        dc.setColor(r.known ? Gfx.COLOR_LT_GRAY : ClockItems.DIM, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(x + gap / 2, y, font, text, vc);
+    }
+
+    // The font that keeps a line, and `gap` for its icon, inside the round screen at `y`.
+    function lineFont(dc as Gfx.Dc, y as Lang.Numeric, text as Lang.String, gap as Lang.Number) as Gfx.FontType {
         var half = dc.getHeight() / 2.0;
         var off = (y - half).abs() + dc.getFontHeight(Gfx.FONT_XTINY) / 2;
         var room = 2 * Math.sqrt(half * half - off * off) - 16 - gap;
@@ -648,9 +668,7 @@ module ClockPlaces {
             if (smaller == null) { break; }
             font = smaller;
         }
-        if (icon) { drawIcon(dc, x - dc.getTextWidthInPixels(text, font) / 2 - 2, y, r, 1); }
-        dc.setColor(r.known ? Gfx.COLOR_LT_GRAY : ClockItems.DIM, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(x + gap / 2, y, font, text, vc);
+        return font;
     }
 
     // An icon's sizes, in ICON_SIZES' order.

@@ -1035,8 +1035,15 @@ module BolusFlow {
     const RESULT_SEC = 60;
 
     // The request moved within RESULT_SEC.
-    function recentlyChanged(now as Lang.Number) as Lang.Boolean {
-        return _id != null && _changedAt != 0 && now >= _changedAt && now - _changedAt < RESULT_SEC;
+    function recentlyChanged(now as Lang.Number) as Lang.Boolean { return changedWithin(RESULT_SEC, now); }
+
+    // The request ended before `at`, by the watch's clock.
+    function endedBefore(at as Lang.Number) as Lang.Boolean {
+        return _id != null && isFinal(_state) && _changedAt < at;
+    }
+
+    function changedWithin(seconds as Lang.Number, now as Lang.Number) as Lang.Boolean {
+        return _id != null && _changedAt != 0 && now >= _changedAt && now - _changedAt < seconds;
     }
 
     // The request ended in something the user has to read or answer: a refusal or failure (with its reason,
