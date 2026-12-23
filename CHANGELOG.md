@@ -21,8 +21,8 @@ wrong tree.
   `reservoir.fullMU`, `reservoir.low` and `cgmSession.endsAt`; without them the screen is as before, with the date
   alone. A value past the phone's window shows "--" and a dashed circle, never a level. A choice this watch doesn't
   know leaves its place empty and keeps the rest of the config. The time and glucose keep their size. No new permission.
-- The clock screen can be analog (the config's `clock.analog`): five hand styles, five dials, a second hand or none, and
-  the glucose as a number or as a dial of its own on the chart's scale. The hands are solid and go over the glucose
+- The clock screen can be analog (the config's `clock.analog`): five hand styles, five dials or no ticks, a second
+  hand or none, and the glucose as a number or as a dial of its own on the chart's scale. The hands are solid and go over the glucose
   and the places, so one can hide a value for a while; the other screens show it. Without the field the time is
   digital.
 - A bolus on a pump with no screen of its own (a Mobi), once the phone's build delivers to one. Its CGM

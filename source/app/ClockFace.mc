@@ -17,10 +17,11 @@ module ClockFace {
 
     function sixtieth(n as Lang.Number) as Lang.Float { return (n * Math.PI / 30.0).toFloat(); }
 
-    // MARK: The dial, all of it outside the places.
+    // MARK: The dial, all of it outside the places. "none" has no ticks or numbers.
 
     function drawDial(dc as Gfx.Dc, style as Lang.String) as Void {
         dc.setAntiAlias(true);
+        if (style.equals("none")) { return; }
         var c = dc.getWidth() / 2.0;
         if (style.equals("track")) { drawTrack(dc, c); return; }
         for (var i = 0; i < 60; i += 1) {

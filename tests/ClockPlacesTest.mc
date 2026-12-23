@@ -254,6 +254,9 @@ module ClockPlacesTest {
         Test.assert(Prefs.clockAnalog() && !Prefs.clockSecondHand() && !Prefs.clockGlucoseDial());
         Support.eq(Prefs.clockHands(), "sword");
         Support.eq(Prefs.clockDial(), "marks");
+        clock["analog"] = { "hands" => "leaf", "dial" => "none" };
+        Test.assert(Prefs.accept(p, NOW));
+        Support.eq(Prefs.clockDial(), "none");
         Test.assert(Prefs.accept(configured(), NOW));
         Test.assert(!Prefs.clockAnalog());
         return true;
