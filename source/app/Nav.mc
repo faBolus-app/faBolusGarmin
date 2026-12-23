@@ -10,7 +10,7 @@ module Nav {
         if (id.equals("history")) { return [new CgmView(), new CgmDelegate()]; }
         if (id.equals("details")) { return [new DetailsView(), new DetailsDelegate()]; }
         if (id.equals("glucose")) { return [new MainView(false), new MainDelegate(false, "glucose")]; }
-        if (id.equals("clock")) { return [new ClockView(), new ScreenDelegate("clock")]; }
+        if (id.equals("clock")) { return [new ClockView(), new ClockDelegate()]; }
         if (id.equals("bolusonly")) { return [new BolusOnlyView(), new BolusOnlyDelegate()]; }
         return [new MainView(true), new MainDelegate(true, "glance")];
     }
@@ -94,6 +94,8 @@ module Nav {
     function reset() as Void {
         _askedAt = 0;
         _entryClosesBack = true;
+        _entryOver = "screen";
+        _clockShown = null;
         _requestShownFor = null;
         _bolusScreenShown = null;
         _cardPushed = null;
@@ -158,7 +160,10 @@ module Nav {
         // Right over the screen with the bolus button, the entry closes back to it once the request is sent,
         // rather than putting a second one over it; over another card, back to that card, which is still
         // waiting for the user and would otherwise be buried under a new bolus screen.
-        if (isBolusScreen(under) || under instanceof AlertNoticeView) { _entryClosesBack = true; }
+        // A clock screen the watch goes to after a bolus is closed back to the same way.
+        var toClock = under instanceof ClockView && Prefs.clockAfterBolus();
+        if (isBolusScreen(under) || under instanceof AlertNoticeView || toClock) { _entryClosesBack = true; }
+        _entryOver = (under instanceof AlertNoticeView) ? "card" : (toClock ? "clock" : "screen");
         return true;
     }
 
@@ -205,6 +210,7 @@ module Nav {
     // view on top (an alert's card) rather than going over it.
     function openEntry(now as Lang.Number, prefillFrom as Lang.Dictionary?, replace as Lang.Boolean) as Void {
         _entryClosesBack = !replace;
+        _entryOver = "screen";
         BolusFlow.forgetIfSettled();
         BolusFlow.reset();
         if (prefillFrom != null) { fillFrom(prefillFrom); }
@@ -256,28 +262,37 @@ module Nav {
     // Once sent, the entry closes back to what's under it: the screen with the bolus button (its own press,
     // or an alert card's Bolus with that screen right under the card), or another alert card.
     var _entryClosesBack as Lang.Boolean = true;
+    // What the entry closes back to: another alert's "card", still waiting for the user; the "clock"; or a "screen".
+    var _entryOver as Lang.String = "screen";
 
     // Once the request is with the phone, its progress shows on the bolus screen, on the line under the
     // reading and on the button (Cancel until it ends), rather than on a screen of its own: the confirm and
     // the entry under it close. An entry that took the place of an alert card over a screen without the
     // bolus button closes to the bolus screen. The request screen brought back over another screen
-    // (noticeRequest) closes back to it.
+    // (noticeRequest) closes back to it. Where the user chose the clock screen for after a bolus, it takes the place of
+    // the bolus screen, and shows the same progress as a drop (ClockBolus).
     function leaveConfirm(v as HoldView) as Void {
         if (v.asRequest) {
             popTop(Ui.SLIDE_RIGHT);
             return;
         }
         popTop(Ui.SLIDE_IMMEDIATE);
+        var toClock = Prefs.clockAfterBolus() && _entryOver.equals("screen");
         if (_entryClosesBack) {
-            popTop(Ui.SLIDE_RIGHT);
-            return;
+            popTop(toClock ? Ui.SLIDE_IMMEDIATE : Ui.SLIDE_RIGHT);
+            if (!toClock) { return; }
         }
-        var vd = viewFor(bolusScreenId());
+        show(toClock ? "clock" : bolusScreenId(), Ui.SLIDE_RIGHT);
+    }
+
+    // Puts a screen in the place of the one on top.
+    function show(id as Lang.String, transition as Ui.SlideType) as Void {
+        var vd = viewFor(id);
         var opened = testOpened;
         if (opened != null) {
             opened.add(vd[0]);
         } else {
-            Ui.switchToView(vd[0], vd[1], Ui.SLIDE_RIGHT);
+            Ui.switchToView(vd[0], vd[1], transition);
         }
     }
 
@@ -361,7 +376,7 @@ module Nav {
     }
 
     // The card, with what it comes up over that matters to its Bolus: a bolus being entered, the screen with
-    // the bolus button, or another card. One from the Alerts screen covers none. A card over another card
+    // the bolus button, the clock screen, or another card. One from the Alerts screen covers none. A card over another card
     // covers the bolus being entered that one covers, so it's still the one Bolus goes back to; otherwise it
     // covers that card, the one pushed just before it when they come up together.
     function newCard(a as Lang.Dictionary, fromList as Lang.Boolean) as AlertNoticeView {
@@ -375,6 +390,7 @@ module Nav {
                 covered = inBolusFlow(u) ? u : card;
             }
             if (covered == null) { covered = bolusScreenView(); }
+            if (covered == null) { covered = clockView(); }
             v.covers(covered);
         }
         return v;
@@ -395,6 +411,22 @@ module Nav {
         if (w == null || !w.stillAlive()) { return null; }
         var v = w.get();
         return (v instanceof Ui.View) ? v : null;
+    }
+
+    // The clock screen showing now, or null, recorded the same way.
+    var _clockShown as Lang.WeakReference? = null;
+
+    function clockShown(v as ClockView) as Void { _clockShown = v.weak(); }
+
+    function clockHidden(v as ClockView) as Void {
+        if (clockView() == v) { _clockShown = null; }
+    }
+
+    function clockView() as ClockView? {
+        var w = _clockShown;
+        if (w == null || !w.stillAlive()) { return null; }
+        var v = w.get();
+        return (v instanceof ClockView) ? v : null;
     }
 
     function isBolusScreen(v as Ui.View?) as Lang.Boolean {

@@ -8,8 +8,14 @@ using Toybox.WatchUi as Ui;
 class ClockView extends FaView {
     function initialize() { FaView.initialize(); }
 
-    function onShow() as Void { ClockPlaces.showing = true; }
-    function onHide() as Void { ClockPlaces.showing = false; }
+    function onShow() as Void {
+        ClockPlaces.showing = true;
+        Nav.clockShown(self);
+    }
+    function onHide() as Void {
+        ClockPlaces.showing = false;
+        Nav.clockHidden(self);
+    }
 
     function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
@@ -83,6 +89,23 @@ class ClockView extends FaView {
                                  chipY as Lang.Numeric, now as Lang.Number) as Void {
         Screens.drawGlucose(dc, cx, cy, font, now);
         if (!Glucose.isHidden(now)) { Screens.drawAgeChip(dc, cx, chipY, now); }
+    }
+}
+
+// A tap on the bolus's drop opens the bolus screen, where Cancel is.
+class ClockDelegate extends ScreenDelegate {
+    function initialize() { ScreenDelegate.initialize("clock"); }
+
+    function tap(evt as Ui.ClickEvent) as Lang.Boolean {
+        var c = evt.getCoordinates();
+        return tapAt(c[0], c[1], Status.now());
+    }
+
+    // Separate from tap so tests can drive it.
+    function tapAt(x as Lang.Numeric, y as Lang.Numeric, now as Lang.Number) as Lang.Boolean {
+        if (!ClockBolus.covers(x, y, now)) { return false; }
+        Nav.show(Nav.bolusScreenId(), Ui.SLIDE_RIGHT);
+        return true;
     }
 }
 

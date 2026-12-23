@@ -125,6 +125,9 @@ module Prefs {
             if (odd == null) { return null; }
             out["oddCarbs"] = odd;
         }
+        // Absent, or a screen this watch doesn't know: the bolus screen. Only where it goes next, so it never costs the
+        // bolus settings.
+        if ("clock".equals(bolus["afterSend"] as Lang.Object?)) { out["clockAfterBolus"] = true; }
         // Absent: dots. A style this watch doesn't know is refused, as any unknown token is.
         if (glucose.hasKey("plotStyle")) {
             var style = Wire.token(glucose, "plotStyle", ["dots", "line"]);
@@ -160,6 +163,8 @@ module Prefs {
         if (Wire.bool(clock, "plainColors") == true) { out["clockPlainColors"] = true; }
         var minutes = Wire.int(clock, "settingsMinutes", 0, 240);
         if (minutes != null) { out["settingsMinutes"] = minutes; }
+        var drop = Wire.token(clock, "bolus", CLOCK_PLACES);
+        if (drop != null) { out["clockBolus"] = drop; }
         // Hands or a dial this watch doesn't know are drawn as the first of each.
         var analog = Wire.obj(clock, "analog");
         if (analog == null) { return; }
@@ -337,6 +342,16 @@ module Prefs {
     function clockSecondHand() as Lang.Boolean { return flag("clockSecondHand", false); }
     // The glucose as a dial of its own on an analog face.
     function clockGlucoseDial() as Lang.Boolean { return flag("clockGlucoseDial", false); }
+    // The place that shows a bolus while one is going (ClockBolus), or null for none.
+    function clockBolus() as Lang.String? {
+        var v = value("clockBolus");
+        return (v instanceof Lang.String) ? v : null;
+    }
+    // Once a bolus is sent the watch goes to the clock screen: only while that is one of the watch's screens (a swipe
+    // leads nowhere from one that isn't) and shows the bolus, so its progress is never out of sight by a setting alone.
+    function clockAfterBolus() as Lang.Boolean {
+        return flag("clockAfterBolus", false) && clockBolus() != null && Wire.contains(screenOrder(), "clock");
+    }
     // The amount the reservoir's circle is full at, when the user gave one.
     function reservoirFull() as Lang.Number? {
         var v = value("clockReservoirFullMU");

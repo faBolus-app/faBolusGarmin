@@ -25,6 +25,11 @@ wrong tree.
   hand or none, and the glucose as a number or as a dial of its own on the chart's scale. The hands are solid and go over the glucose
   and the places, so one can hide a value for a while; the other screens show it. Without the field the time is
   digital.
+- The clock screen can show a bolus (the config's `clock.bolus`): a drop at the place chosen for it fills with what's
+  delivered, in place of what that place shows. For 3 minutes after one sent from the watch its mark says how it ended,
+  the check only when the phone says it was delivered. A tap on it opens the bolus screen, where Cancel is. With
+  `bolus.afterSend` the watch goes to the clock screen once a bolus is sent, while the clock is one of its screens and
+  shows the bolus. Without the fields both are as before.
 - A bolus on a pump with no screen of its own (a Mobi), once the phone's build delivers to one. Its CGM
   reading says "CGM not checked" and the dose is carbs only. From the confirm screen an extended bolus can be
   chosen (the share now and how long the rest takes, only from what Tandem's rules allow), and the confirm then
