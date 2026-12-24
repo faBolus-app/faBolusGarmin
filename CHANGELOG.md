@@ -102,6 +102,9 @@ wrong tree.
 
 ### Changed
 
+- The clock screen's icons for active insulin, bolus, basal, stopped insulin, the cartridge, Control-IQ and the sensor are the
+  ones the phone and the Mac use. Stopped insulin and Basal-IQ's pause no longer share one, and Control-IQ has one for off.
+- The app's own icon is the phone's.
 - The calculator corrects from a reading of 20 to 600 mg/dL, as the phone's does; outside that range a
   calculated dose is carbs only.
 - A cancel shows as in hand ("Cancelling") for up to 180 s, the phone's worst case, or until the bolus
