@@ -44,7 +44,10 @@ module Inbound {
                 Alerts.onStatus(now);
                 var at = Status.field("glucose", "at");
                 var g = Status.glucose();
-                if (at != null && g != null) { History.append(at, g); }
+                if (at != null && g != null) {
+                    if (History.missedBefore(at)) { Link.wantHistory(); }
+                    History.append(at, g);
+                }
             }
             return kind;
         }
