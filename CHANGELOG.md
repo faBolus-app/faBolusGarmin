@@ -140,6 +140,9 @@ wrong tree.
 
 ### Fixed
 
+- With the app left open while the phone is out of reach, the chart asks for the readings it missed once the phone is
+  back, rather than keep a gap until the app is opened again. A reading the phone places again a few seconds apart is
+  held once.
 - After an app update, the watch asks the phone for its config again rather than keep the earlier build's
   reading of it.
 - A phone heard from in the last minute counts as reachable even when the watch's Bluetooth flag says it

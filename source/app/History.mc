@@ -7,6 +7,10 @@ module History {
     const MAX_POINTS = 288;
     // Ask again when the newest point is older than this, or there is none.
     const REFRESH_SEC = 600;
+    // A reading this long after the newest point has at least one missed between them: they come every five minutes.
+    const GAP_SEC = 450;
+    // Points closer than this are one reading: the phone places it seconds apart each time it reads the pump's clock.
+    const SAME_SEC = 30;
 
     var _at as Lang.Array = [];
     var _mgdl as Lang.Array = [];
@@ -38,12 +42,22 @@ module History {
         return true;
     }
 
-    // Adds the status's reading when it's newer than the newest point.
+    // Readings were missed between the newest point and one measured at `at`, as while the phone was out of reach.
+    // Asked before that one is added, which makes the chart look up to date.
+    function missedBefore(at as Lang.Number) as Lang.Boolean {
+        var n = _at.size();
+        if (n == 0) { return false; }
+        var newest = _at[n - 1];
+        if (!(newest instanceof Lang.Number)) { return false; }
+        return at - newest > GAP_SEC;
+    }
+
+    // Adds the status's reading when it's newer than the newest point, and not that one placed again.
     function append(at as Lang.Number, mgdl as Lang.Number) as Void {
         var n = _at.size();
         if (n > 0) {
             var newest = _at[n - 1];
-            if (newest instanceof Lang.Number && at <= newest) { return; }
+            if (newest instanceof Lang.Number && at - newest < SAME_SEC) { return; }
         }
         _at.add(at);
         _mgdl.add(mgdl);
