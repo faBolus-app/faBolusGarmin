@@ -49,6 +49,10 @@
     <bitmap id="ClockCiqMedium" filename="ciq.svg" automaticPalette="false" packingFormat="png" scaleX="28" scaleY="28" />
     <bitmap id="ClockCiqSmall" filename="ciq.svg" automaticPalette="false" packingFormat="png" scaleX="20" scaleY="20" />
     <bitmap id="ClockCiqHuge" filename="ciq.svg" automaticPalette="false" packingFormat="png" scaleX="56" scaleY="56" />
+    <bitmap id="ClockCiqOffLarge" filename="ciqoff.svg" automaticPalette="false" packingFormat="png" scaleX="40" scaleY="40" />
+    <bitmap id="ClockCiqOffMedium" filename="ciqoff.svg" automaticPalette="false" packingFormat="png" scaleX="28" scaleY="28" />
+    <bitmap id="ClockCiqOffSmall" filename="ciqoff.svg" automaticPalette="false" packingFormat="png" scaleX="20" scaleY="20" />
+    <bitmap id="ClockCiqOffHuge" filename="ciqoff.svg" automaticPalette="false" packingFormat="png" scaleX="56" scaleY="56" />
     <bitmap id="ClockDistanceLarge" filename="distance.svg" automaticPalette="false" packingFormat="png" scaleX="40" scaleY="40" />
     <bitmap id="ClockDistanceMedium" filename="distance.svg" automaticPalette="false" packingFormat="png" scaleX="28" scaleY="28" />
     <bitmap id="ClockDistanceSmall" filename="distance.svg" automaticPalette="false" packingFormat="png" scaleX="20" scaleY="20" />
@@ -101,6 +105,10 @@
     <bitmap id="ClockStepsMedium" filename="steps.svg" automaticPalette="false" packingFormat="png" scaleX="28" scaleY="28" />
     <bitmap id="ClockStepsSmall" filename="steps.svg" automaticPalette="false" packingFormat="png" scaleX="20" scaleY="20" />
     <bitmap id="ClockStepsHuge" filename="steps.svg" automaticPalette="false" packingFormat="png" scaleX="56" scaleY="56" />
+    <bitmap id="ClockStoppedLarge" filename="stopped.svg" automaticPalette="false" packingFormat="png" scaleX="40" scaleY="40" />
+    <bitmap id="ClockStoppedMedium" filename="stopped.svg" automaticPalette="false" packingFormat="png" scaleX="28" scaleY="28" />
+    <bitmap id="ClockStoppedSmall" filename="stopped.svg" automaticPalette="false" packingFormat="png" scaleX="20" scaleY="20" />
+    <bitmap id="ClockStoppedHuge" filename="stopped.svg" automaticPalette="false" packingFormat="png" scaleX="56" scaleY="56" />
     <bitmap id="ClockStressLarge" filename="stress.svg" automaticPalette="false" packingFormat="png" scaleX="40" scaleY="40" />
     <bitmap id="ClockStressMedium" filename="stress.svg" automaticPalette="false" packingFormat="png" scaleX="28" scaleY="28" />
     <bitmap id="ClockStressSmall" filename="stress.svg" automaticPalette="false" packingFormat="png" scaleX="20" scaleY="20" />

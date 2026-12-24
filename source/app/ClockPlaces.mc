@@ -131,7 +131,7 @@ module ClockItems {
         var age = Status.ageOf("basal", now);
         if (age == null || age > Prefs.pumpStatusStaleSeconds()) { return r; }
         if (Status.basalSuspended()) {
-            r.icon = "paused";
+            r.icon = "stopped";
             r.color = EMPTY;
             r.say("Off", "Suspended");
             return r;
@@ -160,6 +160,7 @@ module ClockItems {
         var age = Status.ageOf("controlIQ", now);
         if (age == null || age > Prefs.settingsStaleSeconds()) { return r; }
         if (!Status.controlIQEnabled()) {
+            r.icon = "ciqoff";
             r.color = DIM;
             r.say("Off", "Control-IQ off");
             return r;
@@ -589,7 +590,7 @@ module ClockPlaces {
     function drawIconLevel(dc as Gfx.Dc, x as Lang.Numeric, y as Lang.Numeric, name as Lang.String, side as Lang.Number,
                            fill as Lang.Float, color as Lang.Number) as Void {
         // Left, top, width and height of the inside, on the icons' 24-unit grid.
-        var inside = ({ "battery" => [4.0, 8.5, 13.5, 7.0], "reservoir" => [9.2, 9.2, 5.6, 10.6], "watch" => [8.2, 9.2, 7.6, 5.6] }
+        var inside = ({ "battery" => [4.0, 8.5, 13.5, 7.0], "reservoir" => [7.9, 5.9, 8.2, 13.6], "watch" => [8.2, 9.2, 7.6, 5.6] }
                       as Lang.Dictionary<Lang.String, Lang.Array<Lang.Float> >)[name];
         if (inside == null || fill <= 0.0) { return; }
         var unit = side / 24.0;
@@ -710,6 +711,9 @@ module ClockPlaces {
             case "ciq":
                 return [Rez.Drawables.ClockCiqLarge, Rez.Drawables.ClockCiqMedium, Rez.Drawables.ClockCiqSmall,
                         Rez.Drawables.ClockCiqHuge];
+            case "ciqoff":
+                return [Rez.Drawables.ClockCiqOffLarge, Rez.Drawables.ClockCiqOffMedium, Rez.Drawables.ClockCiqOffSmall,
+                        Rez.Drawables.ClockCiqOffHuge];
             case "distance":
                 return [Rez.Drawables.ClockDistanceLarge, Rez.Drawables.ClockDistanceMedium, Rez.Drawables.ClockDistanceSmall,
                         Rez.Drawables.ClockDistanceHuge];
@@ -749,6 +753,9 @@ module ClockPlaces {
             case "steps":
                 return [Rez.Drawables.ClockStepsLarge, Rez.Drawables.ClockStepsMedium, Rez.Drawables.ClockStepsSmall,
                         Rez.Drawables.ClockStepsHuge];
+            case "stopped":
+                return [Rez.Drawables.ClockStoppedLarge, Rez.Drawables.ClockStoppedMedium, Rez.Drawables.ClockStoppedSmall,
+                        Rez.Drawables.ClockStoppedHuge];
             case "stress":
                 return [Rez.Drawables.ClockStressLarge, Rez.Drawables.ClockStressMedium, Rez.Drawables.ClockStressSmall,
                         Rez.Drawables.ClockStressHuge];
