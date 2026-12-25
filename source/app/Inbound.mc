@@ -45,7 +45,7 @@ module Inbound {
                 var at = Status.field("glucose", "at");
                 var g = Status.glucose();
                 if (at != null && g != null) {
-                    if (History.missedBefore(at)) { Link.wantHistory(); }
+                    if (History.missedBefore(at) || History.gapOpen(at)) { Link.wantHistory(); }
                     History.append(at, g);
                 }
             }
@@ -61,7 +61,11 @@ module Inbound {
         if (kind == Wire.HISTORY) {
             // An answer to the watch's ask, whether or not it reads.
             Link.historyArrived();
-            History.accept(p);
+            // One that follows on from points no longer held: the next poll asks for the whole chart.
+            if (!History.accept(p) && p["after"] != null) {
+                History.reset();
+                Link.wantHistory();
+            }
         } else if (kind == Wire.OUTCOME) {
             BolusFlow.onOutcome(p, now);
         } else if (kind == Wire.DISMISS_RESULT) {

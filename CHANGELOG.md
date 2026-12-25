@@ -102,6 +102,9 @@ wrong tree.
 
 ### Changed
 
+- After a gap the watch asks only for the readings it missed and joins them to its chart, rather than take the whole chart
+  again, and asks again while the phone is still reading them; it takes the whole one when it holds none and every six hours. A chart's points come one number each, half the
+  size. The phone must be updated with it: an older faBolus's chart doesn't read.
 - The clock screen's icons for active insulin, bolus, basal, stopped insulin, the cartridge, Control-IQ and the sensor are the
   ones the phone and the Mac use. Stopped insulin and Basal-IQ's pause no longer share one, and Control-IQ has one for off.
 - The app's own icon is the phone's.

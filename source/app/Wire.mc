@@ -182,6 +182,13 @@ module Wire {
         return msg;
     }
 
+    // A poll for the chart that needs only the readings after `after`; null leaves it asking for the whole one.
+    function withHistoryAfter(msg as Lang.Dictionary, after as Lang.Number?) as Lang.Dictionary {
+        var body = msg["payload"] as Lang.Dictionary;
+        if (after != null) { body["historyAfter"] = after; }
+        return msg;
+    }
+
     // What the phone may ask the user to confirm before a dose goes (a refused outcome's `confirm`), and a
     // new request names once they went on (`confirmed`). The phone matches each by its kind alone, so each
     // goes back as the kind it was asked as: "bolusLimitsNotChecked" (the pump's hourly count couldn't be
