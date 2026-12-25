@@ -301,7 +301,7 @@ module Alerts {
         var sent = Link.transmit(Wire.dismiss(id, alertId), new SendListener(new Lang.Method(Alerts, :sendFailed), id), now);
         _dismissId = sent ? id : null;
         // One line at the foot of the round Alerts screen, so short.
-        _dismissNote = sent ? (Status.noPumpScreen() ? "Dismissing" : "Clearing") : "Not sent: no phone";
+        _dismissNote = sent ? "Clearing" : "Not sent: no phone";
         return sent;
     }
 

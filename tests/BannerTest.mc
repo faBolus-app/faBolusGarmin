@@ -268,7 +268,7 @@ module BannerTest {
     function aClearSaysWhatHappenedWhereItCanBeSeen(logger as Test.Logger) as Lang.Boolean {
         Support.eq(AlertCardDelegate.clearNote(true, true), null);
         Support.eq(AlertCardDelegate.clearNote(false, true), null);
-        Support.eq(AlertCardDelegate.clearNote(true, false), "Clearing on pump");
+        Support.eq(AlertCardDelegate.clearNote(true, false), "Clearing");
         Support.eq(AlertCardDelegate.clearNote(false, false), "Phone not connected — not cleared");
         return true;
     }
