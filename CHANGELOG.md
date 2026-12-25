@@ -43,9 +43,9 @@ wrong tree.
   handles such a pump (`noScreenPump` on its poll and every bolus request); the phone refuses one to an older
   watch app.
 - An alert repeating on the phone until acknowledged (a pump with no screen of its own, or an unknown bolus
-  outcome) must be answered: its card closes only by its button, Clear on pump where the watch may clear it
-  (which acknowledges it too), else Acknowledge, which sends the contract's `alertAction` `acknowledge` and
-  stops the phone's repeat and alarm; the alert stays listed while it holds. A tap, a swipe or BACK does
+  outcome) must be answered: its card closes only by its button, Clear: where the watch may clear it, that
+  acknowledges it too; else it sends the contract's `alertAction` `acknowledge` and stops the phone's repeat and
+  alarm, and the alert stays listed while it holds. A tap, a swipe or BACK does
   nothing there, and no hint shows. The button closes the card even with the phone out of reach, saying so.
   The bolus's Cancel is never behind it: while a bolus goes or may start, or over the bolus entry, confirm or
   request screen, BACK or a swipe closes it ("swipe to the bolus"), sending nothing, and the alert stays
@@ -112,14 +112,15 @@ wrong tree.
 - An alert card whose alert leaves the phone's status says "Cleared" and closes itself. With the app
   closed, the background service posts one notification naming every alert, since each Connect IQ
   notification replaces the one before.
-- On a pump with no screen of its own, an alert card's button says Dismiss rather than Clear on pump.
+- An alert card's button says Clear on every pump, the word the phone uses, instead of Clear on pump, Dismiss or
+  Acknowledge. Only the missed-meal alert, which clears nothing, is still dismissed.
 - With the app closed, a new alert's notification is posted before the complication is updated, so nothing the
   complication does can delay or lose it. The five-minute background run also puts back the registration that lets
   the phone's messages wake the app, should it ever be gone.
 - Headlines and notes no longer end in "…" (Sending, Starting, Delivering, Clearing, Checking phone). On a
   touch watch the bolus screens' hints say "swipe to cancel", "swipe to change" or "swipe to exit", as the
   alert cards say swipe; a button watch still says BACK.
-- A card with Clear on pump shows no "tap to close", and a tap beside the button does nothing; BACK or a
+- A card with Clear shows no "tap to close", and a tap beside the button does nothing; BACK or a
   swipe still closes it without clearing. A card with nothing to act on (Pump disconnected) keeps "tap to
   close".
 - A malfunction from a pump with no screen shows a short text the card has room for, with the support
