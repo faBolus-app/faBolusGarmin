@@ -251,6 +251,11 @@ module ContractTest {
         Support.eq(History.times().size(), 6);
         Support.eq(History.values()[5] as Lang.Object?, 142);
         Support.eq(History.times()[5] as Lang.Object?, NOW - 1500 + 5 * 300);
+        // And one with only the last two, joined to the first four.
+        History._at = History._at.slice(0, 4);
+        History._mgdl = History._mgdl.slice(0, 4);
+        Test.assert(History.accept(Support.payloadOf(Rez.JsonData.fixture_history_after)));
+        Support.eq(History.values(), [118, 121, 127, 133, 138, 142]);
         return true;
     }
 
@@ -413,6 +418,8 @@ module ContractTest {
         var revision = Wire.text(Support.payloadOf(Rez.JsonData.fixture_config), "revision", "?");
         Test.assert(Support.same(Wire.poll(revision, "1793534390-7-118220", true, false, false),
                                  Support.fixture(Rez.JsonData.fixture_poll)));
+        Test.assert(Support.same(Wire.withHistoryAfter(Wire.poll(revision, null, true, false, false), NOW - 600),
+                                 Support.fixture(Rez.JsonData.fixture_poll_history_after)));
         Test.assert(Support.same(Wire.poll(null, null, false, true, false),
                                  Support.fixture(Rez.JsonData.fixture_poll_empty)));
         Test.assert(Support.same(Wire.poll(revision, null, false, false, true),

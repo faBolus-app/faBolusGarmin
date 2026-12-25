@@ -214,6 +214,7 @@ module Link {
         var askHistory = _wantHistory || _asks >= ONE_WAY_ASKS;
         var msg = Wire.withNoScreenPump(Wire.poll(Prefs.revision(), BolusFlow.awaitingId(now), askHistory,
                                                   _wantFreshGlucose, _userActed));
+        if (askHistory) { Wire.withHistoryAfter(msg, History.askAfter()); }
         _pollSentAt = now;
         var sent = hand(msg, new SendListener(new Lang.Method(Link, :pollFailed), now));
         if (sent) {
