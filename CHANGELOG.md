@@ -25,6 +25,8 @@ wrong tree.
   hand or none, and the glucose as a number or as a dial of its own on the chart's scale. The hands are solid and go over the glucose
   and the places, so one can hide a value for a while; the other screens show it. Without the field the time is
   digital.
+- The date at the top of the analog clock can be one line of larger text with no circle, such as MON 23 (the place's
+  style `line`).
 - The clock screen can show a bolus (the config's `clock.bolus`): a drop at the place chosen for it fills with what's
   delivered, in place of what that place shows. For 3 minutes after one sent from the watch its mark says how it ended,
   the check only when the phone says it was delivered. A tap on it opens the bolus screen, where Cancel is. With
@@ -144,6 +146,8 @@ wrong tree.
 
 ### Fixed
 
+- The Details screen's connection line, "Phone not connected" among them, no longer has its ends cut off by the round
+  screen. A row too long for its height is drawn smaller too.
 - With the app left open while the phone is out of reach, the chart asks for the readings it missed once the phone is
   back, rather than keep a gap until the app is opened again. A reading the phone places again a few seconds apart is
   held once.

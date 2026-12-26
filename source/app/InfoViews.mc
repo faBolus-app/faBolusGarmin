@@ -420,6 +420,14 @@ class DetailsView extends FaView {
         return rows;
     }
 
+    // Where the connection line is, as a fraction of the screen's height.
+    static const LINK_Y = 0.155;
+
+    // Smaller where the round screen would cut its ends off.
+    private function drawFitted(dc as Gfx.Dc, x as Lang.Numeric, y as Lang.Numeric, text as Lang.String) as Void {
+        dc.drawText(x, y, ClockPlaces.lineFont(dc, y, text, 0), text, Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
+    }
+
     function draw(dc as Gfx.Dc) as Void {
         var now = Status.now();
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
@@ -428,7 +436,7 @@ class DetailsView extends FaView {
         var cx = dc.getWidth() / 2;
         var vc = Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER;
         dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.13, Gfx.FONT_XTINY, Display.linkLine(now), vc);
+        drawFitted(dc, cx, h * LINK_Y, Display.linkLine(now));
         var shown = rows(now);
         if (shown.size() == 0) {
             dc.drawText(cx, h / 2, Gfx.FONT_XTINY, "Nothing to show", vc);
@@ -445,7 +453,7 @@ class DetailsView extends FaView {
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
         for (var i = 0; i < count; i += 1) {
             // A full page spaces its rows to the edges; the last page keeps the same spacing.
-            dc.drawText(cx, h * rowY(per, i, top, bottom), Gfx.FONT_XTINY, shown[first + i], vc);
+            drawFitted(dc, cx, h * rowY(per, i, top, bottom), shown[first + i]);
         }
         if (pages > 1) {
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);

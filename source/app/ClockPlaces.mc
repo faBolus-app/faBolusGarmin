@@ -475,6 +475,14 @@ module ClockPlaces {
             var y = dc.getHeight() * at[1];
             var r = ClockItems.reading(c[0] as Lang.String, now);
             var style = c[1] as Lang.String;
+            if (style.equals("line")) {
+                if (analog && name.equals("top")) {
+                    drawWideLine(dc, x, y, r);
+                    continue;
+                }
+                // Only the top of the analog face has the width for one.
+                style = "plain";
+            }
             if (analog) {
                 // The day's number alone would say little; on a line it comes with its name.
                 if (style.equals("value") && "date".equals(c[0] as Lang.Object?)) { style = "both"; }
@@ -641,6 +649,25 @@ module ClockPlaces {
             if (f != null) { _faces[size] = f; }
         }
         return f;
+    }
+
+    // A line across the top of the analog face, larger than a circle holds. The width leaves the upper corners' circles
+    // clear.
+    const WIDE_LINE = 0.36;
+    const WIDE_LINE_SIZE = 42;
+    function drawWideLine(dc as Gfx.Dc, x as Lang.Numeric, y as Lang.Numeric, r as ClockReading) as Void {
+        dc.setColor(r.known ? Gfx.COLOR_WHITE : ClockItems.DIM, Gfx.COLOR_TRANSPARENT);
+        drawText(dc, x, y, r.line, wideLineSize(dc, r.line));
+    }
+
+    function wideLineSize(dc as Gfx.Dc, text as Lang.String) as Lang.Number {
+        var size = WIDE_LINE_SIZE;
+        var font = face(size);
+        while (font != null && size > 16 && dc.getTextWidthInPixels(text, font) > dc.getWidth() * WIDE_LINE) {
+            size -= 1;
+            font = face(size);
+        }
+        return size;
     }
 
     // One line of text, its icon before it, inside the round screen at its height: a long one is drawn smaller.
