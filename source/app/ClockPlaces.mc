@@ -426,6 +426,20 @@ module ClockPlaces {
         "left" => [0.167, 0.5, 0.090], "right" => [0.833, 0.5, 0.090],
         "bottomLeft" => [0.21, 0.74, 0.06], "bottomRight" => [0.79, 0.74, 0.06], "bottom" => [0.5, 0.887, 0.046]
     } as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >;
+    // The same with nothing around the edge: the places take the room the marks would, which spreads them out.
+    const ANALOG_OPEN = {
+        "glucoseY" => 0.685, "ageY" => 0.813, "dial" => [0.5, 0.75, 0.142],
+        "top" => [0.5, 0.115, 0.080], "topLeft" => [0.21, 0.21, 0.064], "topRight" => [0.79, 0.21, 0.064],
+        "left" => [0.125, 0.5, 0.090], "right" => [0.875, 0.5, 0.090],
+        "bottomLeft" => [0.185, 0.76, 0.06], "bottomRight" => [0.815, 0.76, 0.06], "bottom" => [0.5, 0.924, 0.046]
+    } as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >;
+    // And with nothing at the bottom, not even a bolus to come: the glucose takes that room.
+    const ANALOG_LOW = {
+        "glucoseY" => 0.73, "ageY" => 0.862, "dial" => [0.5, 0.80, 0.142],
+        "top" => [0.5, 0.115, 0.080], "topLeft" => [0.21, 0.21, 0.064], "topRight" => [0.79, 0.21, 0.064],
+        "left" => [0.125, 0.5, 0.090], "right" => [0.875, 0.5, 0.090],
+        "bottomLeft" => [0.185, 0.76, 0.06], "bottomRight" => [0.815, 0.76, 0.06]
+    } as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >;
     const NAMES = ["top", "topLeft", "topRight", "left", "right", "bottomLeft", "bottomRight", "bottom"];
 
     const CORNERS_ONLY = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
@@ -438,8 +452,16 @@ module ClockPlaces {
         return chosen.hasKey("topLeft") || chosen.hasKey("topRight") || chosen.hasKey("bottomLeft") || chosen.hasKey("bottomRight");
     }
 
+    // Kept for a bolus counts as used here too: the glucose stays where it is when one starts.
+    function bottomUsed() as Lang.Boolean {
+        return Prefs.clockPlaces().hasKey("bottom") || "bottom".equals(Prefs.clockBolus());
+    }
+
     function layout() as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> > {
-        if (Prefs.clockAnalog()) { return ANALOG; }
+        if (Prefs.clockAnalog()) {
+            if (!Prefs.clockDial().equals("none")) { return ANALOG; }
+            return bottomUsed() ? ANALOG_OPEN : ANALOG_LOW;
+        }
         return cornersUsed() ? CORNERS : WIDE;
     }
 
