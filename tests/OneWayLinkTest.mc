@@ -184,6 +184,29 @@ module OneWayLinkTest {
         return true;
     }
 
+    // The app opened beside a silent phone asks for the chart again and again. Once the phone is back its status
+    // comes before the chart: those asks don't make it a one-way link, and a bolus may start at once.
+    (:test)
+    function aPhoneBackFromSilenceIsNotOneWay(logger as Test.Logger) as Lang.Boolean {
+        Support.fresh();
+        Prefs.accept(Support.payloadOf(Rez.JsonData.fixture_config), NOW);
+        Link.wantHistory();
+        for (var i = 0; i < 6; i += 1) {
+            Test.assert(Link.poll(NOW + i * 30));
+            Test.assert(pollAsksForHistory());
+        }
+        statusAt(NOW + 155);
+        Test.assert(!Link.oneWay(NOW + 155));
+        Support.eq(BolusFlow.startBlock(NOW + 155), null);
+        // Asks it leaves unanswered from here count.
+        for (var i = 0; i < 4; i += 1) {
+            Link.poll(NOW + 160 + i * 15);
+            statusAt(NOW + 165 + i * 15);
+        }
+        Test.assert(Link.oneWay(NOW + 210));
+        return true;
+    }
+
     // Pressing the blocked button asks the phone again, with the chart, so a link that's back clears the
     // block with its answer.
     (:test)

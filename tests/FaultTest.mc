@@ -8,10 +8,18 @@ using Toybox.Test;
 module FaultTest {
     const NOW = Support.NOW;
 
-    // Unanswered polls back off, doubling to two minutes, and any message from the phone resets them.
+    // Unanswered polls back off, doubling to two minutes with the phone away and to 30 s with it in Bluetooth
+    // reach, and any message from the phone resets them.
     (:test)
     function unansweredPollsBackOffAndRecover(logger as Test.Logger) as Lang.Boolean {
+        backsOff(true, [30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000]);
+        backsOff(false, [30000, 60000, 120000, 120000, 120000, 120000, 120000, 120000]);
+        return true;
+    }
+
+    function backsOff(connected as Lang.Boolean, expected as Lang.Array<Lang.Number>) as Void {
         Support.fresh();
+        Link.testReachable = connected;
         var t = NOW;
         Test.assert(Link.pollDue(t));
         Link.poll(t);
@@ -20,15 +28,54 @@ module FaultTest {
         for (var i = 0; i < 8; i += 1) {
             t += Link.REPLY_SEC;
             Test.assert(Link.pollDue(t));
-            delays.add(Link.delayMs());
+            delays.add(Link.delayMs(t));
             Link.poll(t);
         }
-        Test.assert(Support.same(delays, [30000, 60000, 120000, 120000, 120000, 120000, 120000, 120000]));
+        Support.eq(delays, expected);
         Test.assert(!Link.phoneLive(t));
         Link.heard(t);
-        Support.eq(Link.delayMs(), Link.POLL_MS);
+        Support.eq(Link.delayMs(t), Link.POLL_MS);
         Test.assert(Link.phoneLive(t));
         Test.assert(!Link.outstanding());
+    }
+
+    // Three polls in a row lost with the phone beside the watch: the fourth is answered while the phone still
+    // counts as answering, so the bolus button never says there's no reply.
+    (:test)
+    function aFewLostPollsDontCloseTheButton(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        var t = NOW;
+        while (Link.testSent.size() < 4) {
+            Controller.tickAt(t);
+            Support.eq(BolusFlow.startBlock(t), null);
+            t += 1;
+        }
+        Controller.phoneDataAt(Support.message("status", Support.status({ "sentAt" => t })), t);
+        Support.eq(BolusFlow.startBlock(t), null);
+        return true;
+    }
+
+    // The phone silent for minutes, though in Bluetooth reach, and then answering again: the button comes back by
+    // itself within about half a minute, with nobody pressing it.
+    (:test)
+    function theButtonComesBackWithoutAPress(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        var t = NOW;
+        for (var i = 0; i < 300; i += 1) {
+            Controller.tickAt(t);
+            t += 1;
+        }
+        Support.eq(BolusFlow.startBlock(t), "No reply from faBolus");
+        // From here the phone answers any poll it gets.
+        var sent = Link.testSent.size();
+        var back = t;
+        while (Link.testSent.size() == sent) {
+            Test.assert(t - back <= 34);
+            Controller.tickAt(t);
+            t += 1;
+        }
+        Controller.phoneDataAt(Support.message("status", Support.status({ "sentAt" => t })), t);
+        Support.eq(BolusFlow.startBlock(t), null);
         return true;
     }
 
@@ -54,7 +101,7 @@ module FaultTest {
     }
 
     // Pressing the bolus button while the phone hasn't answered lately asks it now, rather than at the
-    // next poll, which can be two minutes off: the button opens once it answers. Opening the bolus entry
+    // next poll, which can be half a minute off: the button opens once it answers. Opening the bolus entry
     // asks it now too, with a fresh CGM read.
     (:test)
     function theBolusButtonAsksThePhoneNow(logger as Test.Logger) as Lang.Boolean {
@@ -126,7 +173,7 @@ module FaultTest {
             t += 1;
             Controller.tickAt(t);
         }
-        Support.eq(Link.delayMs(), Link.MAX_POLL_MS);
+        Support.eq(Link.delayMs(t), Link.MAX_POLL_MS);
         var before = Link.testSent.size();
         Link.testReachable = true;
         Link.testTransmitFails = false;
@@ -136,7 +183,7 @@ module FaultTest {
         Support.eq(Support.sentKinds()[before], "poll");
         // The phone answers, and the polls are back to their usual pace.
         Controller.phoneDataAt(Support.message("status", Support.status({ "sentAt" => t })), t);
-        Support.eq(Link.delayMs(), Link.POLL_MS);
+        Support.eq(Link.delayMs(t), Link.POLL_MS);
         return true;
     }
 

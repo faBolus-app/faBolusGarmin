@@ -147,7 +147,7 @@ module Controller {
         if (now >= _nextPollAt && Link.pollDue(now)) {
             registerForMessages();
             Link.poll(now);
-            _nextPollAt = now + (Link.delayMs() + Link.jitterMs()) / 1000;
+            _nextPollAt = now + (Link.delayMs(now) + Link.jitterMs()) / 1000;
         }
         // The complication's staleness is judged when it's published, so it's republished as time passes.
         if (now - _lastPublishAt >= 60) {
@@ -191,7 +191,7 @@ module Controller {
     function askPhone(now as Lang.Number) as Lang.Boolean {
         if (Link.outstanding()) { return true; }
         var sent = Link.poll(now);
-        _nextPollAt = now + (Link.delayMs() + Link.jitterMs()) / 1000;
+        _nextPollAt = now + (Link.delayMs(now) + Link.jitterMs()) / 1000;
         return sent;
     }
 
@@ -217,7 +217,7 @@ module Controller {
             if (Inbound.configBehind() && !Link.outstanding() && now - _behindPollAt >= BEHIND_SEC) {
                 _behindPollAt = now;
                 Link.poll(now);
-                _nextPollAt = now + Link.delayMs() / 1000;
+                _nextPollAt = now + Link.delayMs(now) / 1000;
             }
             announce();
         }

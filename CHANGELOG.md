@@ -146,6 +146,11 @@ wrong tree.
 
 ### Fixed
 
+- The bolus button no longer stays on "No reply from faBolus" until it's pressed. After a few lost polls the watch
+  waited up to two minutes to ask again, while a press asked at once. With the phone in Bluetooth reach it now asks
+  at least about every 30 s, and it keeps its usual 15 s until the phone has been silent for a minute, so two lost
+  polls no longer close the button. With the phone away the wait still grows to two minutes. Chart asks a silent
+  phone didn't answer no longer count towards "Restart watch: phone can't hear", which could show as it came back.
 - The Details screen's connection line, "Phone not connected" among them, no longer has its ends cut off by the round
   screen. A row too long for its height is drawn smaller too.
 - With the app left open while the phone is out of reach, the chart asks for the readings it missed once the phone is
