@@ -157,9 +157,18 @@ module Screens {
         var aw = (trend != null) ? TrendArrow.width(trend, size) : 0;
         var tw = dc.getTextWidthInPixels(text, font);
         var left = cx - (tw + ((aw > 0) ? gap + aw : 0)) / 2;
+        // Text goes on whole pixels, so the arrow starts from the same one.
+        var y = cy.toNumber();
         dc.setColor(color, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(left + tw / 2, cy, font, text, Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
-        if (trend != null && aw > 0) { TrendArrow.draw(dc, left + tw + gap + aw / 2, cy, size, trend, color); }
+        dc.drawText(left + tw / 2, y, font, text, Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
+        if (trend != null && aw > 0) { TrendArrow.draw(dc, left + tw + gap + aw / 2, y - digitsRise(font), size, trend, color); }
+    }
+
+    // How far the middle of a number font's digits is over the middle of its line, where centred text puts them. The
+    // digits' middle is two thirds of the way down to the baseline, as measured on the Venu 3S's number fonts. In whole
+    // pixels, which keeps each of them within half a pixel.
+    function digitsRise(font as Gfx.FontType) as Lang.Number {
+        return (Gfx.getFontHeight(font) / 2.0 - Gfx.getFontAscent(font) * 0.665).toNumber();
     }
 
     // The reading's age in a small dark chip: light text while current, orange once stale.

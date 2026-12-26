@@ -148,6 +148,7 @@ wrong tree.
 
 ### Fixed
 
+- The trend arrow is level with the middle of the glucose number, where it sat a few pixels low.
 - The bolus button no longer stays on "No reply from faBolus" until it's pressed. After a few lost polls the watch
   waited up to two minutes to ask again, while a press asked at once. With the phone in Bluetooth reach it now asks
   at least about every 30 s, and it keeps its usual 15 s until the phone has been silent for a minute, so two lost
