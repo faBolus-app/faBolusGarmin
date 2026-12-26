@@ -126,8 +126,8 @@ module Nav {
         if (!BolusFlow.canStart(now)) {
             // The phone can't hear the watch: the button already says to restart the watch. Ask again in case
             // it's back (a chart ask still standing goes with the poll, and its answer clears the block).
-            // The phone hasn't answered lately: ask it now rather than at the next poll, which can be two
-            // minutes off, so the button opens as soon as it answers.
+            // The phone hasn't answered lately: ask it now rather than at the next poll, which can be half a
+            // minute off, so the button opens as soon as it answers.
             if (Link.sayOneWay(now) || !Link.phoneLive(now)) {
                 asked(Controller.checkPhone(now), now);
                 Ui.requestUpdate();

@@ -18,7 +18,9 @@ using Toybox.WatchUi as Ui;
 // the app polls at once (Controller.tickAt) rather than after the wait its misses set.
 module Link {
     const POLL_MS = 15000;
+    // The longest wait while the phone is away, and while it's in Bluetooth reach but not answering.
     const MAX_POLL_MS = 120000;
+    const MAX_NEAR_POLL_MS = 30000;
     // A poll unanswered this long counts as a miss.
     const REPLY_SEC = 12;
     // The phone app counts as answering while it was heard from this recently.
@@ -84,11 +86,17 @@ module Link {
         return false;
     }
 
-    // The wait before the next poll: 15 s, doubling with each miss in a row, at most two minutes.
-    function delayMs() as Lang.Number {
+    // The wait before the next poll. 15 s while the phone counts as answering, whatever was missed, so it takes
+    // three lost polls in a row, not two, before the bolus button says there's no reply. After that it doubles
+    // with each miss in a row: to 30 s with the phone in Bluetooth reach, so the button comes back by itself soon
+    // after the phone answers again, and to two minutes with the phone away, when only its return matters (and
+    // Controller.tickAt polls at once then).
+    function delayMs(now as Lang.Number) as Lang.Number {
+        if (phoneLive(now)) { return POLL_MS; }
+        var most = phoneConnected() ? MAX_NEAR_POLL_MS : MAX_POLL_MS;
         var d = POLL_MS;
-        for (var i = 0; i < _misses && d < MAX_POLL_MS; i += 1) { d *= 2; }
-        return (d > MAX_POLL_MS) ? MAX_POLL_MS : d;
+        for (var i = 0; i < _misses && d < most; i += 1) { d *= 2; }
+        return (d > most) ? most : d;
     }
 
     function misses() as Lang.Number { return _misses; }
@@ -218,7 +226,9 @@ module Link {
         _pollSentAt = now;
         var sent = hand(msg, new SendListener(new Lang.Method(Link, :pollFailed), now));
         if (sent) {
-            if (askHistory) { asked(now); }
+            // Only while the phone counts as answering: an ask of a silent phone says nothing about the link, and
+            // several would show it as one-way the moment the phone is back, before its chart arrives.
+            if (askHistory && phoneLive(now)) { asked(now); }
             _wantFreshGlucose = false;
             _userActed = false;
         } else {
