@@ -27,6 +27,8 @@ wrong tree.
   digital.
 - The date at the top of the analog clock can be one line of larger text with no circle, such as MON 23 (the place's
   style `line`).
+- On the analog clock with no ticks, the places, the glucose and its dial sit further out, in the room the ticks would
+  take. With nothing chosen for the bottom place, a bolus included, the glucose sits lower still.
 - The clock screen can show a bolus (the config's `clock.bolus`): a drop at the place chosen for it fills with what's
   delivered, in place of what that place shows. For 3 minutes after one sent from the watch its mark says how it ended,
   the check only when the phone says it was delivered. A tap on it opens the bolus screen, where Cancel is. With

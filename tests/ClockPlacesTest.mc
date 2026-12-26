@@ -315,21 +315,56 @@ module ClockPlacesTest {
         return true;
     }
 
-    // Every place on the analog face stays inside the dial's marks, and clear of the others and the glucose's dial, but
-    // for the bottom one, which reaches into the gap in that dial's scale.
+    // Every place on the analog face stays inside the dial's marks, or with none inside the screen, and clear of the
+    // others and the glucose's dial, but for the bottom one, which reaches into the gap in that dial's scale.
     (:test)
     function theAnalogPlacesFit(logger as Test.Logger) as Lang.Boolean {
+        placesFit(ClockPlaces.ANALOG, 0.44);
+        placesFit(ClockPlaces.ANALOG_OPEN, 0.48);
+        placesFit(ClockPlaces.ANALOG_LOW, 0.48);
+        return true;
+    }
+
+    function placesFit(layout as Lang.Dictionary<Lang.String, Lang.Float or Lang.Array<Lang.Float> >, edge as Lang.Float) as Void {
         var spots = ["dial"] as Lang.Array<Lang.String>;
         spots.addAll(ClockPlaces.NAMES);
         for (var i = 0; i < spots.size(); i += 1) {
-            var at = ClockPlaces.ANALOG[spots[i]] as Lang.Array<Lang.Float>;
-            if (i > 0) { Test.assertMessage(apart(at, [0.5, 0.5, 0.0]) + at[2] < 0.44, spots[i]); }
+            var at = layout[spots[i]] as Lang.Array<Lang.Float>?;
+            if (at == null) { continue; }
+            if (i > 0 || edge > 0.44) { Test.assertMessage(apart(at, [0.5, 0.5, 0.0]) + at[2] < edge, spots[i]); }
             for (var k = 0; k < i; k += 1) {
-                var other = ClockPlaces.ANALOG[spots[k]] as Lang.Array<Lang.Float>;
+                var other = layout[spots[k]] as Lang.Array<Lang.Float>;
                 var gap = "bottom".equals(spots[i]) && k == 0;
                 Test.assertMessage(gap || apart(at, other) > at[2] + other[2], spots[i] + " " + spots[k]);
             }
         }
+    }
+
+    // Only the dial with nothing around the edge spreads the places out, and there each is further from the middle. The
+    // glucose goes lower still with nothing at the bottom, but not where a bolus shows there: it mustn't move for one.
+    (:test)
+    function noMarksGiveThePlacesRoom(logger as Test.Logger) as Lang.Boolean {
+        Support.connected();
+        var p = Support.payloadOf(Rez.JsonData.fixture_config_clock_analog);
+        Test.assert(Prefs.accept(p, NOW) && ClockPlaces.layout() == ClockPlaces.ANALOG);
+        var clock = p["clock"] as Lang.Dictionary;
+        clock["analog"] = { "hands" => "sword", "dial" => "none" };
+        Test.assert(Prefs.accept(p, NOW) && ClockPlaces.layout() == ClockPlaces.ANALOG_LOW);
+        clock["bolus"] = "bottom";
+        Test.assert(Prefs.accept(p, NOW) && ClockPlaces.layout() == ClockPlaces.ANALOG_OPEN);
+        clock["bolus"] = "left";
+        Test.assert(Prefs.accept(p, NOW) && ClockPlaces.layout() == ClockPlaces.ANALOG_LOW);
+        clock["places"] = { "bottom" => { "show" => "seconds", "style" => "both" } };
+        Test.assert(Prefs.accept(p, NOW) && ClockPlaces.layout() == ClockPlaces.ANALOG_OPEN);
+        for (var i = 0; i < ClockPlaces.NAMES.size(); i += 1) {
+            var name = ClockPlaces.NAMES[i];
+            var marked = ClockPlaces.ANALOG[name] as Lang.Array<Lang.Float>;
+            var open = ClockPlaces.ANALOG_OPEN[name] as Lang.Array<Lang.Float>;
+            Test.assertMessage(apart(open, [0.5, 0.5, 0.0]) > apart(marked, [0.5, 0.5, 0.0]) && open[2] == marked[2], name);
+            // Only the glucose moves for the bottom's sake.
+            if (!name.equals("bottom")) { Test.assertMessage(Support.same(ClockPlaces.ANALOG_LOW[name], open), name); }
+        }
+        Test.assert(Prefs.accept(configured(), NOW));
         return true;
     }
 
