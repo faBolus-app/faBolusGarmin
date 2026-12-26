@@ -38,7 +38,7 @@ module Prefs {
                          "watchBattery", "heartRate", "steps", "floors", "activeMinutes", "distance", "calories", "stress",
                          "respiration", "notifications", "weather", "date", "seconds"];
     (:background)
-    const CLOCK_STYLES = ["icon", "value", "both", "plain", "bareIcon"];
+    const CLOCK_STYLES = ["icon", "value", "both", "plain", "bareIcon", "line"];
     // The analog face's hands and dials (ClockFace).
     (:background)
     const CLOCK_HANDS = ["sword", "baton", "dauphine", "leaf", "slim"];

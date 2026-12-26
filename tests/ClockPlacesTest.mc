@@ -1,5 +1,7 @@
+using Toybox.Graphics as Gfx;
 using Toybox.Lang;
 using Toybox.Math;
+using Toybox.System;
 using Toybox.Test;
 
 // The clock screen's places: what the phone chose reaches them, and no value past the phone's window for it, or never
@@ -244,7 +246,7 @@ module ClockPlacesTest {
         Test.assert(Prefs.clockAnalog() && Prefs.clockSecondHand() && Prefs.clockGlucoseDial() && Prefs.bolusEnabled());
         Support.eq(Prefs.clockHands(), "dauphine");
         Support.eq(Prefs.clockDial(), "numbers");
-        Test.assert(Support.same(Prefs.clockPlaces(), { "top" => ["date", "value"] }));
+        Test.assert(Support.same(Prefs.clockPlaces(), { "top" => ["date", "line"] }));
         ClockPlaces.showing = true;
         Test.assert(ClockPlaces.wantsEverySecond());
         ClockPlaces.showing = false;
@@ -260,6 +262,48 @@ module ClockPlacesTest {
         Test.assert(Prefs.accept(configured(), NOW));
         Test.assert(!Prefs.clockAnalog());
         return true;
+    }
+
+    // The date in one line is larger than a circle's and the usual line's text, and stays clear of the circles in the
+    // upper corners, whatever the day.
+    (:test)
+    function theDatesLineFits(logger as Test.Logger) as Lang.Boolean {
+        var dc = screen();
+        var days = ["MON 23", "TUE 28", "WED 30", "THU 20", "FRI 25", "SAT 26", "SUN 24"];
+        var corner = ClockPlaces.ANALOG["topLeft"] as Lang.Array<Lang.Float>;
+        for (var i = 0; i < days.size(); i += 1) {
+            var size = ClockPlaces.wideLineSize(dc, days[i]);
+            Test.assertMessage(size > dc.getFontHeight(Gfx.FONT_XTINY), days[i] + " " + size);
+            var width = dc.getTextWidthInPixels(days[i], ClockPlaces.face(size) as Gfx.VectorFont);
+            Test.assertMessage(dc.getWidth() / 2 - width / 2 > dc.getWidth() * (corner[0] + corner[2]), days[i] + " " + width);
+        }
+        return true;
+    }
+
+    // The Details screen's connection line, every one there is, ends inside the round screen.
+    (:test)
+    function theConnectionLineFits(logger as Test.Logger) as Lang.Boolean {
+        var dc = screen();
+        var lines = ["Update faBolus on phone", "Update the watch app", "Phone not connected", "Waiting for phone",
+                     "No reply from faBolus", "Pump connected", "Connecting to pump", "Pump not connected"];
+        var r = dc.getWidth() / 2.0;
+        var y = dc.getHeight() * DetailsView.LINK_Y;
+        for (var i = 0; i < lines.size(); i += 1) {
+            var font = ClockPlaces.lineFont(dc, y, lines[i], 0);
+            // At the top of the text, where the screen is narrowest.
+            var up = r - y + dc.getFontHeight(font) / 2.0;
+            var room = 2 * Math.sqrt(r * r - up * up);
+            var width = dc.getTextWidthInPixels(lines[i], font);
+            Test.assertMessage(width < room, lines[i] + " " + width + " in " + room.format("%.0f"));
+        }
+        return true;
+    }
+
+    // Something of the screen's size to measure text on.
+    function screen() as Gfx.Dc {
+        var s = System.getDeviceSettings();
+        var b = Gfx.createBufferedBitmap({ :width => s.screenWidth, :height => s.screenHeight }).get();
+        return (b as Gfx.BufferedBitmap).getDc();
     }
 
     // The hour hand moves with the minutes, and twelve is straight up in either half of the day.
